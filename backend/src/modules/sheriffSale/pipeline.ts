@@ -3,16 +3,19 @@ import { NJCounty } from '../../shared/nj';
 import { buildListingSnapshot, ListingSnapshot } from './ingest/buildListingSnapshot';
 import { ListingSyncResult, syncListing } from './ingest/syncListing';
 import { FieldWarning } from './parse/listingSchema';
-import { parseCountyPropertyIds } from './parse/parseCountyPropertyIds';
+import { CountyListing, parseCountyListings } from './parse/parseCountyListings';
 import { parseListingSnapshot } from './parse/parseListingSnapshot';
 import { getCountyListingsHtml } from './scrape/getCountyListingsHtml';
-import { getListingDetailsHtml } from './scrape/getListingDetailsHtml';
+import { getListingDetailsHtml, ListingRedirectedError } from './scrape/getListingDetailsHtml';
 import { NewJerseySheriffSaleHttpClient } from './scrape/newJerseySheriffSaleHttpClient';
 import { todaysArchiveDate } from './scrape/saveHtmlToS3';
 
 // Module-level so every county in the run shares one cap on in-flight listing fetches.
 export const LISTING_CONCURRENCY = 8;
 const limitListing = createConcurrencyLimiter(LISTING_CONCURRENCY);
+
+/** How many times one county run searches its county again for regenerated property IDs. */
+export const MAX_PROPERTY_ID_REFRESHES = 3;
 
 export type ListingFieldWarning = FieldWarning & { county: NJCounty; propertyId: number };
 
@@ -30,17 +33,168 @@ export type CountyParseSummary = {
   fieldWarnings: number;
 };
 
+/** A county run's current property IDs, which the site regenerates every 10 minutes or so. */
+export type CountyPropertyIds = {
+  /** Counts completed refreshes, so a listing redirected on IDs that have since been refreshed just retries. */
+  generation: () => number;
+  /** The listing's property ID on the latest search, or undefined when that search doesn't list its sheriff number. */
+  current: (listing: CountyListing) => number | undefined;
+  /**
+   * Searches the county again for its current property IDs. Listings redirected on the same IDs share one search, and
+   * a listing redirected on IDs that have since been refreshed resolves true without searching. Resolves false when
+   * the search fails, or once the run has refreshed `MAX_PROPERTY_ID_REFRESHES` times.
+   */
+  refresh: (staleGeneration: number) => Promise<boolean>;
+};
+
+/** Maps each sheriff number to its property ID, leaving out a sheriff number the page lists more than once. */
+const indexBySheriffId = (listings: CountyListing[]): Map<string, number> => {
+  const index = new Map<string, number>();
+  const repeated = new Set<string>();
+
+  listings.forEach(({ propertyId, sheriffId }) => {
+    if (sheriffId === undefined) {
+      return;
+    }
+
+    if (index.has(sheriffId)) {
+      repeated.add(sheriffId);
+    }
+
+    index.set(sheriffId, propertyId);
+  });
+
+  repeated.forEach((sheriffId) => index.delete(sheriffId));
+
+  return index;
+};
+
+/**
+ * Tracks a county's property IDs through the run. A listing keeps its sheriff number when the site regenerates its
+ * property ID, so a refreshed search finds the listing's new ID by its sheriff number.
+ */
+export const createCountyPropertyIds = (
+  client: NewJerseySheriffSaleHttpClient,
+  county: NJCounty,
+  listings: CountyListing[],
+): CountyPropertyIds => {
+  let generation = 0;
+  let bySheriffId = indexBySheriffId(listings);
+  let refreshes = 0;
+  let refreshing: Promise<boolean> | undefined;
+
+  const current = (listing: CountyListing) => {
+    if (generation === 0) {
+      return listing.propertyId;
+    }
+
+    return listing.sheriffId === undefined ? undefined : bySheriffId.get(listing.sheriffId);
+  };
+
+  const refresh = (staleGeneration: number): Promise<boolean> => {
+    if (staleGeneration < generation) {
+      return Promise.resolve(true);
+    }
+
+    if (refreshing) {
+      return refreshing;
+    }
+
+    if (refreshes >= MAX_PROPERTY_ID_REFRESHES) {
+      return Promise.resolve(false);
+    }
+
+    refreshes++;
+    const refreshNumber = refreshes;
+
+    refreshing = (async () => {
+      console.warn(`A ${county} County listing redirected; searching the county again for its current property IDs`);
+
+      try {
+        const html = await getCountyListingsHtml(client, county, { refresh: refreshNumber });
+        bySheriffId = indexBySheriffId(await parseCountyListings(html));
+      } catch (error) {
+        console.error(`Failed to refresh the property IDs of ${county} County`, error);
+
+        return false;
+      }
+
+      generation++;
+
+      return true;
+    })().finally(() => {
+      refreshing = undefined;
+    });
+
+    return refreshing;
+  };
+
+  return { generation: () => generation, current, refresh };
+};
+
+const noLongerListed = (county: NJCounty, listing: CountyListing, options?: ErrorOptions) =>
+  new Error(`Listing ${listing.sheriffId} is no longer on the ${county} County listings page`, options);
+
+/**
+ * Fetches the listing's details page under its current property ID. A redirect usually means the site has regenerated
+ * the county's property IDs since the search, so the county is searched again and the listing is fetched once more
+ * under its new ID. Rejects with the redirect when the listing has no sheriff number to find it by, or when its ID
+ * didn't change.
+ */
+const fetchListingDetailsHtml = async (
+  client: NewJerseySheriffSaleHttpClient,
+  county: NJCounty,
+  listing: CountyListing,
+  propertyIds: CountyPropertyIds | undefined,
+): Promise<{ html: string; propertyId: number }> => {
+  const generation = propertyIds?.generation() ?? 0;
+  const propertyId = propertyIds ? propertyIds.current(listing) : listing.propertyId;
+
+  if (propertyId === undefined) {
+    throw noLongerListed(county, listing);
+  }
+
+  try {
+    return { html: await getListingDetailsHtml(client, { propertyId }), propertyId };
+  } catch (error) {
+    if (!(error instanceof ListingRedirectedError) || !propertyIds || listing.sheriffId === undefined) {
+      throw error;
+    }
+
+    if (!(await propertyIds.refresh(generation))) {
+      throw error;
+    }
+
+    const refreshedPropertyId = propertyIds.current(listing);
+
+    if (refreshedPropertyId === undefined) {
+      throw noLongerListed(county, listing, { cause: error });
+    }
+
+    if (refreshedPropertyId === propertyId) {
+      throw error;
+    }
+
+    return {
+      html: await getListingDetailsHtml(client, { propertyId: refreshedPropertyId }),
+      propertyId: refreshedPropertyId,
+    };
+  }
+};
+
 /**
  * Fetches and parses a listing's details page into a snapshot dated with the day it's archived under, the same
- * snapshot an archive replay of that page builds. Rejects a page with no recognised layout or no sheriff number, which
- * fails just this listing; any other bad field, a missing address included, is a warning.
+ * snapshot an archive replay of that page builds. The snapshot carries the property ID the page was fetched under.
+ * Rejects a page with no recognised layout or no sheriff number, which fails just this listing; any other bad field,
+ * a missing address included, is a warning.
  */
 export const scrapeListing = async (
   client: NewJerseySheriffSaleHttpClient,
   county: NJCounty,
-  propertyId: number,
+  listing: CountyListing,
+  propertyIds?: CountyPropertyIds,
 ): Promise<ScrapeListingResult> => {
-  const listingDetailsHtml = await getListingDetailsHtml(client, { county, propertyId });
+  const { html: listingDetailsHtml, propertyId } = await fetchListingDetailsHtml(client, county, listing, propertyIds);
   const snapshotDate = todaysArchiveDate();
 
   const page = parseListingSnapshot(listingDetailsHtml);
@@ -80,14 +234,16 @@ export const newJerseySheriffSaleCountyParser = async (county: NJCounty): Promis
 
   const countyListingsHtml = await getCountyListingsHtml(client, county);
 
-  const propertyIds = await parseCountyPropertyIds(countyListingsHtml);
+  const countyListings = await parseCountyListings(countyListingsHtml);
+  const propertyIds = countyListings.map(({ propertyId }) => propertyId);
+  const currentPropertyIds = createCountyPropertyIds(client, county, countyListings);
 
   console.log(`Found ${propertyIds.length} listings in ${county} County`);
 
   console.log(`Parsing ${propertyIds.length} listings in ${county} County...`);
 
   const scrapeResults = await Promise.allSettled(
-    propertyIds.map((propertyId) => limitListing(() => scrapeListing(client, county, propertyId))),
+    countyListings.map((listing) => limitListing(() => scrapeListing(client, county, listing, currentPropertyIds))),
   );
 
   const scrapedListings: ListingSnapshot[] = [];

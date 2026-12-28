@@ -34,36 +34,41 @@ Each county run SHALL use its own HTTP client and session. It SHALL send that co
 - **WHEN** a county run fetches its listings page and the response sets an `ASP.NET_SessionId`
 - **THEN** every details request in that county run sends that session ID
 
-### Requirement: A rejected session is renewed once per listing
+### Requirement: Redirected listings are fetched under their refreshed property ID
 
-A details request SHALL NOT follow redirects. The site redirects a details request whose session has expired, which it
-does a minute or two after the county search, so a 3xx response SHALL renew the county run's session by searching the
-county again without its old cookie, and SHALL retry that listing once on the new session. Details requests rejected on
-the same session SHALL share one renewal, and a request rejected on a session that has since been renewed SHALL retry
-without searching again. A county run SHALL renew its session at most 5 times. When the retry is rejected too, the
-renewing search fails, or the run is out of renewals, the listing SHALL fail with an error that names the `propertyId`
-and the redirect and says the session was rejected.
+A details request SHALL NOT follow redirects. The site regenerates a county's property IDs every 10 minutes or so, and
+redirects a details request for a replaced ID to `/Home/Index?aspxerrorpath=/Sales/SaleDetails`; a listing keeps its
+sheriff number across regenerations. The scraper SHALL read each listing's property ID and Sheriff # from the county
+listings page. When a details request is redirected, the scraper SHALL search the county again, archive that page under
+`<county>-county-refresh-<n>.html`, and fetch the listing once more under the property ID the new page gives its sheriff
+number. Listings redirected on the same IDs SHALL share one search, and a listing redirected on IDs that have since been
+refreshed SHALL retry without searching. A county run SHALL search again at most 3 times. The snapshot SHALL carry the
+property ID the page was fetched under.
 
-#### Scenario: Expired session
+A listing SHALL fail with an error that names the `propertyId` and the redirect when it has no sheriff number, when its
+property ID is the same after the refresh, when the refreshing search fails, or when the run is out of refreshes. It
+SHALL fail with an error naming its sheriff number when the refreshed page doesn't list it.
 
-- **WHEN** a details request returns 302 to `/Home/Index?aspxerrorpath=/Sales/SaleDetails` and a new county search
-  sets a new `ASP.NET_SessionId`
-- **THEN** the listing is fetched again with the new session ID, and the error page is never parsed
+#### Scenario: Property IDs regenerated during the run
 
-#### Scenario: Several requests rejected on one session
+- **WHEN** a details request is redirected to `/Home/Index?aspxerrorpath=/Sales/SaleDetails` and a new county search
+  lists the listing's sheriff number under a new property ID
+- **THEN** the listing is fetched and synced under the new property ID, and the error page is never parsed
 
-- **WHEN** three details requests in flight are all rejected on the same session
-- **THEN** the county is searched again once, and all three are retried on the new session
+#### Scenario: Several listings redirected on the same IDs
 
-#### Scenario: Session rejected after renewal
+- **WHEN** every listing in flight is redirected on the IDs from the run's first search
+- **THEN** the county is searched again once, and each listing is retried under its new ID
 
-- **WHEN** a details request returns 302 with `Location: /`, and the retry on the renewed session returns 302 as well
+#### Scenario: Property ID unchanged
+
+- **WHEN** a details request is redirected, and the refreshed search lists the listing under the same property ID
 - **THEN** fetching that listing rejects with an error naming the `propertyId` and the redirect
 
-#### Scenario: Out of renewals
+#### Scenario: No longer listed
 
-- **WHEN** a county run has renewed its session 5 times and another details request is rejected
-- **THEN** that listing fails with the session error, and the county is not searched again
+- **WHEN** a details request is redirected, and the refreshed search doesn't list the listing's sheriff number
+- **THEN** the listing fails with an error saying its sheriff number is no longer on the county's listings page
 
 ### Requirement: Listing details parsing
 
