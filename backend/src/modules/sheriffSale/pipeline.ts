@@ -40,7 +40,7 @@ export const scrapeListing = async (
   county: NJCounty,
   propertyId: number,
 ): Promise<ScrapeListingResult> => {
-  const listingDetailsHtml = await getListingDetailsHtml(client, { propertyId });
+  const listingDetailsHtml = await getListingDetailsHtml(client, { county, propertyId });
   const snapshotDate = todaysArchiveDate();
 
   const page = parseListingSnapshot(listingDetailsHtml);
