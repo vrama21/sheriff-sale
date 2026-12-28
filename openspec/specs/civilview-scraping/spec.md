@@ -34,14 +34,36 @@ Each county run SHALL use its own HTTP client and session. It SHALL send that co
 - **WHEN** a county run fetches its listings page and the response sets an `ASP.NET_SessionId`
 - **THEN** every details request in that county run sends that session ID
 
-### Requirement: Redirects fail the listing
+### Requirement: A rejected session is renewed once per listing
 
-A details request SHALL NOT follow redirects. A 3xx response SHALL fail that listing with an error that names the `propertyId` and says the session was rejected.
+A details request SHALL NOT follow redirects. The site redirects a details request whose session has expired, which it
+does a minute or two after the county search, so a 3xx response SHALL renew the county run's session by searching the
+county again without its old cookie, and SHALL retry that listing once on the new session. Details requests rejected on
+the same session SHALL share one renewal, and a request rejected on a session that has since been renewed SHALL retry
+without searching again. A county run SHALL renew its session at most 5 times. When the retry is rejected too, the
+renewing search fails, or the run is out of renewals, the listing SHALL fail with an error that names the `propertyId`
+and the redirect and says the session was rejected.
 
-#### Scenario: Session rejected
+#### Scenario: Expired session
 
-- **WHEN** a details request returns 302 with `Location: /`
-- **THEN** fetching that listing rejects with an error naming the `propertyId` and the redirect, and the home page is never parsed
+- **WHEN** a details request returns 302 to `/Home/Index?aspxerrorpath=/Sales/SaleDetails` and a new county search
+  sets a new `ASP.NET_SessionId`
+- **THEN** the listing is fetched again with the new session ID, and the error page is never parsed
+
+#### Scenario: Several requests rejected on one session
+
+- **WHEN** three details requests in flight are all rejected on the same session
+- **THEN** the county is searched again once, and all three are retried on the new session
+
+#### Scenario: Session rejected after renewal
+
+- **WHEN** a details request returns 302 with `Location: /`, and the retry on the renewed session returns 302 as well
+- **THEN** fetching that listing rejects with an error naming the `propertyId` and the redirect
+
+#### Scenario: Out of renewals
+
+- **WHEN** a county run has renewed its session 5 times and another details request is rejected
+- **THEN** that listing fails with the session error, and the county is not searched again
 
 ### Requirement: Listing details parsing
 

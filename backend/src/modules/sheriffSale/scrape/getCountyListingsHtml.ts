@@ -4,6 +4,14 @@ import { countySlug } from './countySlug';
 import { saveHtmlToS3 } from './saveHtmlToS3';
 import { NewJerseySheriffSaleHttpClient } from './newJerseySheriffSaleHttpClient';
 
+/** Searches the county's listings, which also points the client's session at this county. */
+export const searchCounty = (client: NewJerseySheriffSaleHttpClient, county: NJCounty) =>
+  client.get<string>('Sales/SalesSearch', {
+    params: {
+      countyId: NJSheriffSaleCountyIdMap[county],
+    },
+  });
+
 /**
  * Searches the county's listings, which also points the client's session at this county.
  * Returns and archives the HTML as served.
@@ -12,14 +20,8 @@ export const getCountyListingsHtml = async (
   client: NewJerseySheriffSaleHttpClient,
   county: NJCounty,
 ): Promise<string> => {
-  const countyId = NJSheriffSaleCountyIdMap[county];
-
   console.log(`Getting html for ${county} county...`);
-  const response = await client.get<string>('Sales/SalesSearch', {
-    params: {
-      countyId,
-    },
-  });
+  const response = await searchCounty(client, county);
   console.log(`Got html for ${county} county`);
 
   if (typeof response.data !== 'string' || !response.data) {
