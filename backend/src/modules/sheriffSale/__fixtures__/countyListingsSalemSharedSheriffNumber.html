@@ -1,0 +1,540 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+    <title>Sales Listing</title>
+
+    <link href="/Content/bootstrap.min.css" rel="stylesheet"/>
+<link href="/Content/site.css" rel="stylesheet"/>
+
+
+<link href="/Content/County/00835.css" rel="stylesheet"/>
+
+
+    <script src="/Scripts/jquery-1.10.2.js"></script>
+
+
+    <script src="/Scripts/modernizr-2.6.2.js"></script>
+
+</head>
+<body>
+    
+    <div>
+        
+
+
+<script>
+    function doClearBtnClick() {
+        const controls = document.querySelectorAll(".form-control");
+
+        for (var i = 0; i < controls.length; i++) {
+            document.getElementById(controls[i].id).value = '';
+        }
+    }
+
+    function getSearchCriteria(isOpen) {
+        try {
+            $.ajax({
+                type: 'GET',
+                data: "IsOpen=" + isOpen,
+                url: 'GetSearchCriteria',
+                dataType: "JSON",
+                cache: false,
+                success: criteriaSuccess,
+                error: criteriaError
+            });
+        }
+        catch (err) {
+            handleError('0001');
+        }
+    }
+
+    function getRadioButtonSearchCriteria(isOpen, radioButtonValue) {
+        try {
+            $.ajax({
+                type: 'GET',
+                data: "IsOpen=" + isOpen + "&RadioButtonValue=" + radioButtonValue,
+                url: 'GetRadioButtonSearchCriteria',
+                dataType: "JSON",
+                cache: false,
+                success: radioButtonCriteriaSuccess,
+                error: criteriaError
+            });
+        }
+        catch (err) {
+            handleError('0005');
+        }
+    }
+
+    function radioButtonCriteriaSuccess(data) {
+        try {
+            //clear select lists and re-populate with JSON results
+            var cboCity = $('#CityDesc');
+            cboCity.empty();
+            $.each(data[0], function (i, val) {
+                cboCity.append('<option id="' + val + '">' + val + '</option>');
+            });
+
+            var cboPropertyStatusDate = $('#PropertyStatusDate');
+            cboPropertyStatusDate.empty();
+            $.each(data[1], function (i, val) {
+                cboPropertyStatusDate.append('<option id="' + val + '">' + val + '</option>');
+            });
+
+            var cboMonthNumber = $('#MonthNumber');
+            cboMonthNumber.empty();
+            $.each(data[2], function (i, val) {
+                cboMonthNumber.append('<option id="' + val.MonthNumber + '">' + val.MonthName + '</option>');
+            });
+
+            ////SC-4275 - LA Orleans set default Auction Date; for all other counties this element will be empty
+            // Set default PropertyStatusDate after cboMonthNumber has been populated, see dateChanged()
+            // Would really like to see an object with properties returned from API instead of an array; order cannot change now or indexing will be wrong
+            if (data.length === 5 && !!data[4]) {
+                cboPropertyStatusDate.val(data[4]).change();    // fires the change event so that dateChanged() handler is called; it blanks out the month dropdown
+            }
+
+            // Note that on submit the entire view is re-rendered but since PropertyStatusDate is properly set the default value is correct.
+            $("form").submit();
+
+        }
+        catch (err) {
+            handleError('0006');
+        }
+    }
+
+    function criteriaSuccess(data) {
+        try {
+            //clear select lists and re-populate with JSON results
+            var cboCity = $('#CityDesc');
+            cboCity.empty();
+            $.each(data[0], function (i, val) {
+                cboCity.append('<option id="' + val + '">' + val + '</option>');
+            });
+
+            var cboPropertyStatusDate = $('#PropertyStatusDate');
+            cboPropertyStatusDate.empty();
+            $.each(data[1], function (i, val) {
+                cboPropertyStatusDate.append('<option id="' + val + '">' + val + '</option>');
+            });
+
+            var cboMonthNumber = $('#MonthNumber');
+            cboMonthNumber.empty();
+            $.each(data[2], function (i, val) {
+                cboMonthNumber.append('<option id="' + val.MonthNumber + '">' + val.MonthName + '</option>');
+            });
+        }
+        catch (err) {
+            handleError('0002');
+        }
+    }
+
+    function criteriaError(data) {
+        //alert(JSON.stringify(data));
+        handleError('0003');
+    }
+
+    function monthChanged() {
+        try {
+            $('#PropertyStatusDate').val('');
+            $('#monthChangeFeedback').text('Sales month changed');
+        }
+        catch (err) {
+            handleError('0004');
+        }
+    }
+
+    function dateChanged(selected) {
+
+        try {
+            $('#MonthNumber').val('');
+            $(selected).find('option[value="' + selected.value + '"]').attr("selected", true);
+            $('#dateChangeFeedback').text('Sales date changed to ' + selected.value);
+        }
+        catch (err) {
+            handleError('0004');
+        }
+    }
+
+    function handleError(errCode) {
+        $('#ErrorLabel').css('visibility', 'visible');
+        $('#ErrorLabel').text('An error has occurred.  Please refresh this web page and try again. (' + errCode + ')');
+    }
+
+    function openTab(url) {
+        window.open(url, "_blank");
+    }
+</script>
+
+
+<main class="search-container">
+    <table style="width:100%">
+        <tr>
+            <th>
+
+                    <h1>Salem County, NJ - Foreclosure Sales Listing <span style="color:#595959; font-size:large;">(last updated: 12/28/2026 6:53:00 PM)</span></h1>
+                    <div>This site is provided as a public service by the Salem County Sheriffs Office and is only intended to be general summary information to the public.  The Salem County Sheriffs Office does not warrant the accuracy, completeness, or timeliness of this information.  For all listings click the search tab. To limit search fill in details and click search tab.</div>
+                                
+                <span id="ErrorLabel" class="btn-danger" style="visibility:hidden"></span>
+            </th>
+           
+        </tr>
+    </table>
+
+<form action="/Sales/SalesSearch" class="form-horizontal" id="search_form" method="post" role="form">        <div class="hidden-print">
+        <br />
+        <div class="form-group">
+            <div class="col-sm-9 row">
+                <div class="col-sm-2">
+                    <input type="submit" value="Search" class="btn btn-primary" />
+                </div>
+                <div class="col-sm-2">
+                    <input type="button" value="Clear" class="btn btn-primary" onclick="doClearBtnClick()" />
+                </div>
+            </div>
+            <div class="row"> </div>
+            <br />
+                <div class="col-sm-12" row>
+                    <div class="col-sm-7">
+                    </div>
+                    <fieldset class="col-sm-5" row>
+                        <legend>Status</legend>
+                        <div class="col-sm-6">
+                            <input Checked="checked" checked="checked" id="open-radio" name="IsOpen" onClick="getSearchCriteria(true)" type="radio" value="true" /> 
+                            <label for="open-radio">Open </label>
+                        </div>
+                        <div class="col-sm-6">
+                            <input id="sold-radio" name="IsOpen" onClick="getSearchCriteria(false)" type="radio" value="false" /> 
+                            <label for="sold-radio">Sold\Cancelled </label>
+                        </div>
+                    </fieldset>
+                </div>
+        </div>
+  
+
+                <div class="form-group">
+                    <div class="col-sm-1 control-label text-nowrap"><label for="SheriffNumber">Sheriff #:</label></div>
+                    <div class="col-sm-4"><input class="form-control" id="SheriffNumber" name="SheriffNumber" type="text" value="" /></div>
+                    <div class="col-sm-1"></div>
+                <div class="col-sm-1 control-label text-nowrap" style="font-weight: bold" for="PropertyStatusDate">Sales Date:</div>
+                <div class="col-sm-5 row">
+                    <div class="col-sm-5">
+                        <label for="PropertyStatusDate" class="sr-only">Sales Date</label>
+                        <select class="form-control" id="PropertyStatusDate" name="PropertyStatusDate" onChange="dateChanged(this)"><option value=""></option>
+<option value="01/11/2027">01/11/2027</option>
+<option value="02/08/2027">02/08/2027</option>
+</select>
+                    </div>
+                    <div class="col-sm-1 control-label text-nowrap" style="font-weight: bold">or</div>
+                    <div class="col-sm-5">
+                        <label for="MonthNumber" class="sr-only">Sales Month</label>
+                        <select class="form-control" data-val="true" data-val-number="The field MonthNumber must be a number." data-val-required="The MonthNumber field is required." id="MonthNumber" name="MonthNumber" onChange="monthChanged()"><option selected="selected" value="0"></option>
+<option value="1">January</option>
+<option value="2">February</option>
+</select>
+                    </div>
+                </div>
+                </div>
+                <div class="form-group">
+                    <div class="col-sm-1 control-label text-nowrap"><label for="PlaintiffTitle">Plaintiff:</label></div>
+                    <div class="col-sm-4"><input class="form-control" id="PlaintiffTitle" name="PlaintiffTitle" type="text" value="" /></div>
+                    <div class="col-sm-1"></div>
+                    <div class="col-sm-1 control-label text-nowrap"><label for="DefendantTitle">Defendant:</label></div>
+                    <div class="col-sm-4"><input class="form-control" id="DefendantTitle" name="DefendantTitle" type="text" value="" /></div>
+                </div>
+                <div class="form-group">
+                    <div class="col-sm-1 control-label text-nowrap"><label for="Address">Address:</label></div>
+                    <div class="col-sm-4"><input class="form-control" id="Address" name="Address" type="text" value="" /></div>
+                    <div class="col-sm-1"></div>
+                    <div><label class="col-sm-1 control-label text-nowrap" for="CityDesc">City:</label></div>
+                    <div class="col-sm-5">
+                        <select class="form-control" id="CityDesc" name="CityDesc"><option value=""></option>
+<option value="Bridgeton">Bridgeton</option>
+<option value="Carneys Point">Carneys Point</option>
+<option value="Elmer">Elmer</option>
+<option value="Mannington">Mannington</option>
+<option value="Penns Grove">Penns Grove</option>
+<option value="Pennsville">Pennsville</option>
+<option value="Pilesgrove">Pilesgrove</option>
+<option value="Pittsgrove">Pittsgrove</option>
+<option value="Salem">Salem</option>
+<option value="Upper Pittsgrove">Upper Pittsgrove</option>
+</select>
+                    </div>
+                </div>
+
+    <div>
+
+        <br />
+    </div>
+    <h2><span style="color:#595959; font-size: large;" class="hidden-print">Click the Details link next to the property to view additional information. (26 search results)</span></h2>
+</div>
+
+    <div>
+        <table class="table table-striped ">
+            <thead>
+                <tr>
+                        <th class="hidden-print" aria-label="Property Link"></th>
+
+                            <th>Sheriff #</th>
+                            <th>Sales Date</th>
+                            <th>Plaintiff</th>
+                            <th>Defendant</th>
+                            <th>Address</th>
+
+                </tr>
+            </thead>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232297" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-25000261</td>
+                                    <td>01/11/2027 02:00 PM</td>
+                                    <td>Aurora Financial Group, Inc.</td>
+                                    <td>William D. Duncan; et al.</td>
+                                    <td>354 Whig Lane Road Pilesgrove NJ 08098</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232352" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000077</td>
+                                    <td>01/11/2027 02:00 PM</td>
+                                    <td>Lakeview Loan Servicing, LLC</td>
+                                    <td>Cristina Irvin, Cristobal Ramos, Spencer Irvin, Claribel Medina, Midland Credit Management, Inc.</td>
+                                    <td>9 Howard Street Carneys Point NJ 08069</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232367" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000127</td>
+                                    <td>01/11/2027 02:00 PM</td>
+                                    <td>Lakeview Loan Servicing, LLC</td>
+                                    <td>Carrie M. Cunha; United States of America and Tesla, INC.</td>
+                                    <td>108 Georgia Road Pennsville NJ 08070</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232417" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000236</td>
+                                    <td>01/11/2027 02:00 PM</td>
+                                    <td>Carrington Mortgage Services, LLC</td>
+                                    <td>William B. Loder; Mr./Mrs. William B. Loder, spouse or civil union partner of William B. Loder; United States of America; and State of New Jersey</td>
+                                    <td>20 Central Avenue Pittsgrove NJ 08318</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232425" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000259</td>
+                                    <td>01/11/2027 02:00 PM</td>
+                                    <td>FIG 20, LLC FBO SEC PTY</td>
+                                    <td>Deborah L. Tull, her heirs, devisees and personal representatives, and their or any of their successors in right, title and interest; John Doe, husband of Deborah L. Tull, said name John Doe being fictitious; Dionne Patterson; Bonnie J. Foote, her heirs, devisees and personal representatives and their or any of their successors in right, title and interest; John Doe, husband of Bonnie J. Foote, said name John Doe being fictitious; Portia Patterson; Allen J. Foote Jr.; State of New Jersey; Unknown owners/unknown claimants, their heirs, devisees and personal representatives and their or any of their successors in right, title and interest</td>
+                                    <td>457 Afton Drive Salem NJ 08079</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232439" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000292</td>
+                                    <td>01/11/2027 02:00 PM</td>
+                                    <td>GITSIT Solutions, LLC, not in its Individual Capacity but solely in its Capacity as Separate Trustee of the GITSIT Mortgage Loan Trust BBLPC2</td>
+                                    <td>Shadow Lake Homes, LLC and Rodney Wallen</td>
+                                    <td>314 Craven Avenue Salem NJ 08079</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232440" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000294</td>
+                                    <td>01/11/2027 02:00 PM</td>
+                                    <td>Freedom Mortgage Corporation</td>
+                                    <td>Kathryn A. Watson, Et Al.</td>
+                                    <td>112 Quaker Road Pennsville NJ 08070</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232441" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000296</td>
+                                    <td>01/11/2027 02:00 PM</td>
+                                    <td>JPMorgan Chase Bank, National Association</td>
+                                    <td>Edward K. Reynolds a/k/a Edward K. Reynolds, Jr., his heirs, devisees and personal representatives and his or any of their successors in right, title and interest, et. al.</td>
+                                    <td>126 Telegraph Road Bridgeton NJ 08302</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232443" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000311</td>
+                                    <td>01/11/2027 02:00 PM</td>
+                                    <td>CSMC 2020-SPT1 TRUST</td>
+                                    <td>Patmos Property Group, LLC; Michael J. Joyce; and State of New Jersey</td>
+                                    <td>149 Telegraph Road Bridgeton NJ 08302</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232445" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000317</td>
+                                    <td>01/11/2027 02:00 PM</td>
+                                    <td>FIG 20, LLC FBO SEC PTY</td>
+                                    <td>Scott Kompa; Mrs. Scott Kompa, Wife of Scott Kompa; United States of America</td>
+                                    <td>44 Mill Street Penns Grove NJ 08069</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232451" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000336</td>
+                                    <td>01/11/2027 02:00 PM</td>
+                                    <td>MidFirst Bank</td>
+                                    <td>Charles McNeal deceased, his/her heirs, devisees, and personal representatives, and his, her, their or any of their successors in right, title and interest, et al</td>
+                                    <td>154 Watsons Mill Road Elmer NJ 08318</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232452" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000345</td>
+                                    <td>01/11/2027 02:00 PM</td>
+                                    <td>PennyMac Loan Services, LLC</td>
+                                    <td>Yvette Lawrence, et al</td>
+                                    <td>152-154 North Broad Street Carneys Point NJ 08069</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232342" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000040</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>Nationstar Mortgage LLC</td>
+                                    <td>Wayne T. Carter deceased, his heirs, devisees, and personal representatives, and his, her, their, or any of their successors in right, title, and interest; et al.</td>
+                                    <td>407 Harding Highway Elmer NJ 08318</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232397" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000185</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>Lakeview Loan Servicing, LLC</td>
+                                    <td>Ruth Melnichuk, Deceased, Her Heirs, Devisees and Personal Representatives, and Her, Their or any of Their Successors in Right, Title and Interest, Et Al.</td>
+                                    <td>147 New Union Street Salem NJ 08079</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232435" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000275</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>New Jersey Housing and Mortgage Finance Agency</td>
+                                    <td>Ryan C. Patterson; Kamara M. Walker, His Wife; United States of America and State of New Jersey</td>
+                                    <td>35 Mahoney Road Pennsville NJ 08070</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232442" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000300</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>Carrington Mortgage Services, LLC</td>
+                                    <td>Frances A. King; United States of America on Behalf of the Secretary of Housing and Urban Development</td>
+                                    <td>350 Erie Avenue Penns Grove NJ 08069</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232446" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000318</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>First National Bank of Elmer</td>
+                                    <td>Samuel F. Parks a/k/a Samuel Parks; Patricia A. Parks a/k/a Patricia Parks; Riggins Inc.; State of New Jersey</td>
+                                    <td>247 Buck Road Pittsgrove NJ 08318</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232447" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000318</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>First National Bank of Elmer</td>
+                                    <td>Samuel F. Parks a/k/a Samuel Parks; Patricia A. Parks a/k/a Patricia Parks; Riggins Inc.; State of New Jersey</td>
+                                    <td>288 Route 40 Upper Pittsgrove NJ 08318</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232448" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000318</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>First National Bank of Elmer</td>
+                                    <td>Samuel F. Parks a/k/a Samuel Parks; Patricia A. Parks a/k/a Patricia Parks; Riggins Inc.; State of New Jersey</td>
+                                    <td>290 Route 40 Upper Pittsgrove NJ 08318</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232449" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000323</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>JPMorgan Chase Bank, National Association</td>
+                                    <td>Luke Patrick, Jr.; United States of America; Sunnova Asset Portfolio 4 LLC; Sunnova Management LLC; Midland Funding LLC</td>
+                                    <td>223 Old Kings Highway Mannington NJ 08079</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232450" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000330</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>Lakeview Loan Servicing, LLC</td>
+                                    <td>Sonia L. Hardy A/K/A Sonia Colon; Mr. Hardy, Spouse of Sonia L. Hardy A/K/A Sonia Colon; Deborah Colon A/K/A Deborah Louise Colon, His/Her Heirs, Devisees and Personal Representatives and His, Hers, Their or any of their Successors in Right, Title and Interest; Santos Colon, Sr. His/Her Heirs, Devisees and Personal Representatives and His, Hers, Their or any of their Successors in Right, Title and Interest; Angel Colon, His/Her Heirs, Devisees and Personal Representatives and His, Hers, Their or any of their Successors in Right, Title and Interest; Santos Colon, Jr. A/K/A Santos Colon; Joshua Colon; Mrs. Colon, Spouse of Joshua Colon; New Jersey Property-Liability Insurance Guaranty Association; 962 Sherman Ave LLC; State of New Jersey; United States of America; Karen Sawyer; Jesse Sawyer</td>
+                                    <td>412 South Main Street Elmer NJ 08318</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232453" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000349</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>MidFirst Bank</td>
+                                    <td>Melissa D. Tozour, his/her heirs, devisees, and personal representatives, and his, her, their or any of their successors in right, title and interest, et al</td>
+                                    <td>301 Tyler Avenue Carneys Point NJ 08069</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232454" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000355</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>NewRez LLC d/b/a Shellpoint Mortgage Servicing</td>
+                                    <td>Jason J. Good; Brittany Lee Good; English Sewage Disposal; United States of America</td>
+                                    <td>3 Hickory Lane East Pilesgrove NJ 08098</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232455" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000364</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>Newrez LLC D/B/A Shellpoint Mortgage Servicing</td>
+                                    <td>Iris Cox N/K/A Hiriz N. Cox; et al.</td>
+                                    <td>245 Applewood Lane Carneys Point NJ 08069</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232456" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000365</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>Servis One, Inc. dba BSI Financial Services</td>
+                                    <td>Raquel D. Roblero and Mario Roblero Deleon, wife and husband; and United States of America</td>
+                                    <td>598 Sorenson Road Carneys Point NJ 08069</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321232457" style="color: #255783;">View Details</a></td>
+
+                                    <td>F-26000365</td>
+                                    <td>02/08/2027 02:00 PM</td>
+                                    <td>Servis One, Inc. dba BSI Financial Services</td>
+                                    <td>Raquel D. Roblero and Mario Roblero Deleon, wife and husband; and United States of America</td>
+                                    <td>600 Hawks Bridge Road Carneys Point NJ 08069</td>
+            </tr>
+        </table>
+
+    </div>
+
+</form>
+<div class="container-fluid footer">
+</div>
+</main>
+    </div>
+
+    <script src="/Scripts/bootstrap.min.js"></script>
+<script src="/Scripts/respond.js"></script>
+
+    
+</body>
+</html>

@@ -38,16 +38,23 @@ Each county run SHALL use its own HTTP client and session. It SHALL send that co
 
 A details request SHALL NOT follow redirects. The site regenerates a county's property IDs every 10 minutes or so, and
 redirects a details request for a replaced ID to `/Home/Index?aspxerrorpath=/Sales/SaleDetails`; a listing keeps its
-sheriff number across regenerations. The scraper SHALL read each listing's property ID and Sheriff # from the county
-listings page. When a details request is redirected, the scraper SHALL search the county again, archive that page under
+sheriff number across regenerations. The scraper SHALL read each listing's property ID, Sheriff # and Address from the
+county listings page, finding the Address column by its header because its position differs by county. When a details
+request is redirected, the scraper SHALL search the county again, archive that page under
 `<county>-county-refresh-<n>.html`, and fetch the listing once more under the property ID the new page gives its sheriff
 number. Listings redirected on the same IDs SHALL share one search, and a listing redirected on IDs that have since been
 refreshed SHALL retry without searching. A county run SHALL search again at most 3 times. The snapshot SHALL carry the
 property ID the page was fetched under.
 
+One sheriff sale can cover several properties, each listed in its own row under the same sheriff number. When either the
+run's first search or the refreshed page lists a sheriff number more than once, the scraper SHALL match the listing by
+sheriff number and address, ignoring differences in case and whitespace. Otherwise it SHALL match by sheriff number alone.
+
 A listing SHALL fail with an error that names the `propertyId` and the redirect when it has no sheriff number, when its
 property ID is the same after the refresh, when the refreshing search fails, or when the run is out of refreshes. It
-SHALL fail with an error naming its sheriff number when the refreshed page doesn't list it.
+SHALL fail with an error naming its sheriff number when the refreshed page doesn't list it. It SHALL fail with a separate
+error naming its sheriff number, its address and the number of rows listed under that sheriff number when it has to be
+matched by address and the address is blank, or matches no row or more than one.
 
 #### Scenario: Property IDs regenerated during the run
 
@@ -69,6 +76,19 @@ SHALL fail with an error naming its sheriff number when the refreshed page doesn
 
 - **WHEN** a details request is redirected, and the refreshed search doesn't list the listing's sheriff number
 - **THEN** the listing fails with an error saying its sheriff number is no longer on the county's listings page
+
+#### Scenario: Several properties share a sheriff number
+
+- **WHEN** details requests are redirected for three listings with the same sheriff number and different addresses, and
+  the refreshed search lists all three under new property IDs
+- **THEN** each listing is fetched under the new property ID of the row with its address
+
+#### Scenario: Shared sheriff number that can't be told apart
+
+- **WHEN** a details request is redirected, and the refreshed search lists the listing's sheriff number and address in
+  two rows
+- **THEN** the listing fails with an error naming its sheriff number, its address and the two rows, and is not fetched
+  under either row's property ID
 
 ### Requirement: Listing details parsing
 

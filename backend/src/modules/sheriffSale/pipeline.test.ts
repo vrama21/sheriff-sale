@@ -42,7 +42,7 @@ const range = (start: number, count: number) => Array.from({ length: count }, (_
 
 /** County listing rows for the property IDs, each with sheriff number `S-<id>`. */
 const listings = (propertyIds: number[]): CountyListing[] =>
-  propertyIds.map((propertyId) => ({ propertyId, sheriffId: `S-${propertyId}` }));
+  propertyIds.map((propertyId) => ({ propertyId, sheriffId: `S-${propertyId}`, address: undefined }));
 
 const parsedPage = (sheriffId = 'F-1') => ({
   layout: 'current' as const,
@@ -68,6 +68,7 @@ describe('scrapeListing', () => {
     const { snapshot, warnings } = await scrapeListing({} as NewJerseySheriffSaleHttpClient, 'Atlantic', {
       propertyId: 2195502430,
       sheriffId: undefined,
+      address: undefined,
     });
 
     expect(stages.parseListingSnapshot).toHaveBeenCalledWith('listing-2195502430');
@@ -96,6 +97,7 @@ describe('scrapeListing', () => {
     const { snapshot, warnings } = await scrapeListing({} as NewJerseySheriffSaleHttpClient, 'Bergen', {
       propertyId: 7,
       sheriffId: undefined,
+      address: undefined,
     });
 
     expect(snapshot.listing.upsetAmount).toBeNull();
@@ -110,6 +112,7 @@ describe('scrapeListing', () => {
     const { snapshot, warnings } = await scrapeListing({} as NewJerseySheriffSaleHttpClient, 'Atlantic', {
       propertyId: 7,
       sheriffId: undefined,
+      address: undefined,
     });
 
     expect(snapshot.listing).toMatchObject({ sheriffId: 'F-1', address: null, street: null, state: 'NJ' });
@@ -122,7 +125,11 @@ describe('scrapeListing', () => {
     stages.parseListingSnapshot.mockReturnValue({ layout: 'unrecognised' });
 
     await expect(
-      scrapeListing({} as NewJerseySheriffSaleHttpClient, 'Atlantic', { propertyId: 7, sheriffId: undefined }),
+      scrapeListing({} as NewJerseySheriffSaleHttpClient, 'Atlantic', {
+        propertyId: 7,
+        sheriffId: undefined,
+        address: undefined,
+      }),
     ).rejects.toThrow('Listing details layout not recognised for propertyId 7');
   });
 
@@ -130,7 +137,11 @@ describe('scrapeListing', () => {
     stages.parseListingSnapshot.mockReturnValue(parsedPage(' \r '));
 
     await expect(
-      scrapeListing({} as NewJerseySheriffSaleHttpClient, 'Atlantic', { propertyId: 7, sheriffId: undefined }),
+      scrapeListing({} as NewJerseySheriffSaleHttpClient, 'Atlantic', {
+        propertyId: 7,
+        sheriffId: undefined,
+        address: undefined,
+      }),
     ).rejects.toThrow('Listing propertyId 7 has no sheriff number');
   });
 });
@@ -454,6 +465,7 @@ describe('newJerseySheriffSaleCountyParser', () => {
         idsOf(Number(html.replace('county-html-', ''))).map((propertyId, index) => ({
           propertyId,
           sheriffId: `S-${index + 1}`,
+          address: undefined,
         })),
       );
       stages.getListingDetailsHtml.mockImplementation(async (_client, { propertyId }) => {
@@ -510,10 +522,10 @@ describe('newJerseySheriffSaleCountyParser', () => {
       stages.parseCountyListings.mockImplementation(async (html) =>
         html === 'county-html-0'
           ? [
-              { propertyId: 1, sheriffId: 'S-1' },
-              { propertyId: 2, sheriffId: 'S-2' },
+              { propertyId: 1, sheriffId: 'S-1', address: undefined },
+              { propertyId: 2, sheriffId: 'S-2', address: undefined },
             ]
-          : [{ propertyId: 11, sheriffId: 'S-1' }],
+          : [{ propertyId: 11, sheriffId: 'S-1', address: undefined }],
       );
 
       const summary = await newJerseySheriffSaleCountyParser('Passaic');
@@ -525,6 +537,102 @@ describe('newJerseySheriffSaleCountyParser', () => {
       );
     });
 
+    describe('and several properties share a sheriff number', () => {
+      /** Serves `before` on the first search and `after` on the next, with only the property IDs of `after` loading. */
+      const regeneratedListings = (before: CountyListing[], after: CountyListing[]) => {
+        regeneratingSite([before, after].map((rows) => rows.map(({ propertyId }) => propertyId)));
+        stages.parseCountyListings.mockImplementation(async (html) => (html === 'county-html-0' ? before : after));
+      };
+      const row = (propertyId: number, address: string | undefined, sheriffId = 'FR-26001532'): CountyListing => ({
+        propertyId,
+        sheriffId,
+        address,
+      });
+      const failure = (message: string) => expect.objectContaining({ message });
+
+      it('fetches each one under the new property ID of the row with its address', async () => {
+        // Each from an archived page, with the refreshed rows reordered and one address respaced.
+        regeneratedListings(
+          [
+            row(2321231105, '146 PARK AVENUE GLOUCESTER CITY NJ 08030'),
+            row(2321231103, '100-102 S SUSSEX STREET GLOUCESTER CITY NJ 08030'),
+            row(2321231104, '207-209 S KING STREET GLOUCESTER CITY NJ 08030'),
+          ],
+          [
+            row(2321246464, '100-102 S Sussex Street  Gloucester City NJ 08030'),
+            row(2321246465, '207-209 S KING STREET GLOUCESTER CITY NJ 08030'),
+            row(2321246466, '146 PARK AVENUE GLOUCESTER CITY NJ 08030'),
+          ],
+        );
+
+        const summary = await newJerseySheriffSaleCountyParser('Camden');
+
+        expect(summary).toMatchObject({ found: 3, parsed: 3, failedListings: 0 });
+        expect(stages.getCountyListingsHtml).toHaveBeenCalledTimes(2);
+        expect(sync.mock.calls.map(([{ listing }]) => listing.propertyId)).toEqual([
+          2321246466, 2321246464, 2321246465,
+        ]);
+      });
+
+      it('fails the ones whose address is repeated or blank, saying they cannot be told apart', async () => {
+        const address = '18 North Fourth Street Pleasantville NJ 08232';
+        const rows = (firstId: number) => [
+          row(firstId, address, 'F-23000326'),
+          row(firstId + 1, address, 'F-23000326'),
+          row(firstId + 2, undefined, 'S-2'),
+          row(firstId + 3, undefined, 'S-2'),
+          ...range(firstId + 4, 4).map((id, index) => row(id, undefined, `S-${index + 3}`)),
+        ];
+        regeneratedListings(rows(1), rows(101));
+
+        const summary = await newJerseySheriffSaleCountyParser('Atlantic');
+
+        expect(summary).toMatchObject({ parsed: 4, failedListings: 4 });
+        expect(console.error).toHaveBeenCalledWith(
+          'Failed to parse listing propertyId 1 in Atlantic County',
+          failure(
+            "Listing F-23000326 can't be matched to one row of the Atlantic County listings page " +
+              `(rows with its sheriff number: 2, address: ${address})`,
+          ),
+        );
+        expect(console.error).toHaveBeenCalledWith(
+          'Failed to parse listing propertyId 3 in Atlantic County',
+          failure(
+            "Listing S-2 can't be matched to one row of the Atlantic County listings page " +
+              '(rows with its sheriff number: 2, address: blank)',
+          ),
+        );
+      });
+
+      it("does not fetch one under another's property ID when only the other is still listed", async () => {
+        regeneratedListings([row(1, '1 MAIN ST'), row(2, '2 MAIN ST')], [row(12, '2 MAIN ST')]);
+
+        const summary = await newJerseySheriffSaleCountyParser('Salem');
+
+        expect(summary).toMatchObject({ parsed: 1, failedListings: 1 });
+        expect(sync.mock.calls.map(([{ listing }]) => listing.propertyId)).toEqual([12]);
+        expect(console.error).toHaveBeenCalledWith(
+          'Failed to parse listing propertyId 1 in Salem County',
+          failure(
+            "Listing FR-26001532 can't be matched to one row of the Salem County listings page " +
+              '(rows with its sheriff number: 1, address: 1 MAIN ST)',
+          ),
+        );
+      });
+    });
+
+    it('matches a sheriff number listed once by the number alone, though its address was reworded', async () => {
+      regeneratingSite([[1], [11]]);
+      stages.parseCountyListings.mockImplementation(async (html) =>
+        html === 'county-html-0'
+          ? [{ propertyId: 1, sheriffId: 'S-1', address: '1 MAIN ST' }]
+          : [{ propertyId: 11, sheriffId: 'S-1', address: '1 MAIN STREET' }],
+      );
+
+      await expect(newJerseySheriffSaleCountyParser('Bergen')).resolves.toMatchObject({ parsed: 1 });
+      expect(sync.mock.calls.map(([{ listing }]) => listing.propertyId)).toEqual([11]);
+    });
+
     it(`searches again at most ${MAX_PROPERTY_ID_REFRESHES} times in one county run`, async () => {
       // Every search's IDs are replaced before any details request goes out. Each listing retries once, so it takes
       // many waves of listings to use up the refreshes.
@@ -533,7 +641,11 @@ describe('newJerseySheriffSaleCountyParser', () => {
       stages.parseCountyListings.mockImplementation(async (html) => {
         const search = Number(html.replace('county-html-', ''));
 
-        return range(1, 100).map((index) => ({ propertyId: search * 1000 + index, sheriffId: `S-${index}` }));
+        return range(1, 100).map((index) => ({
+          propertyId: search * 1000 + index,
+          sheriffId: `S-${index}`,
+          address: undefined,
+        }));
       });
       stages.getListingDetailsHtml.mockImplementation(async (_client, { propertyId }) => {
         throw redirected(propertyId);
@@ -547,8 +659,8 @@ describe('newJerseySheriffSaleCountyParser', () => {
 
     it('does not search again for a redirected listing without a sheriff number', async () => {
       stages.parseCountyListings.mockResolvedValue([
-        { propertyId: 1, sheriffId: 'S-1' },
-        { propertyId: 2, sheriffId: undefined },
+        { propertyId: 1, sheriffId: 'S-1', address: undefined },
+        { propertyId: 2, sheriffId: undefined, address: undefined },
       ]);
       stages.getListingDetailsHtml.mockImplementation(async (_client, { propertyId }) => {
         if (propertyId === 2) {
