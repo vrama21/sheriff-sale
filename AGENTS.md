@@ -47,7 +47,7 @@ Ask before you run any of these. Each one changes real data or sends real traffi
   only path for schema changes.
 - **`tofu apply`**, and anything else in `infra/` that needs AWS credentials, changes prod. CI applies `infra/` on
   every push to `main`.
-- **Pushing to `main`** deploys everything: migrations, both Lambdas and the frontend.
+- **Pushing to `main`** deploys migrations and both Lambdas. The `deploy-frontend` job is disabled.
 
 For read-only questions about the data, use the `db-query` skill (`.claude/skills/db-query/`). It opens every session
 read-only.

@@ -135,10 +135,11 @@ jobs:
           tofu init -input=false -lockfile=readonly
           tofu apply -auto-approve -input=false
 
+  # Disabled: CI doesn't deploy the frontend. To re-enable, restore `if: github.ref == 'refs/heads/main'`.
   deploy-frontend:
     needs: migrate
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' # Only runs on the main branch
+    if: false
     environment: prod
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }} # Read by the Vercel CLI, so it never appears in argv.
