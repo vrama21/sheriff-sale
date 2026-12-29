@@ -47,7 +47,7 @@ When the upset row has text that money coercion rejects, the row's own text SHAL
 
 #### Scenario: Upset row wins
 
-- **WHEN** a page has `Upset Amount: $41,000.00` and `Description` mentions an upset price of `$45,000.00`
+- **WHEN** a page that states a judgment has `Upset Amount: $41,000.00` and `Description` mentions an upset price of `$45,000.00`
 - **THEN** `upsetAmount` is `41000`
 
 #### Scenario: Upset row states its amount after the phrase

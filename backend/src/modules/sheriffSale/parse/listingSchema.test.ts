@@ -3,6 +3,7 @@ import { DateTime } from 'luxon';
 import { parseAddress } from '../../../shared/address';
 import { joinNoticeOverflow } from './joinNoticeOverflow';
 import { validateListingDetails, validateStatusHistory } from './listingSchema';
+import { parseLegacyListingDetails } from './parseLegacyListingDetails';
 import { parseListingDetails } from './parseListingDetails';
 import { parseStatusHistory } from './parseStatusHistory';
 import { readFixture } from '../__fixtures__/stubClientAdapter';
@@ -166,11 +167,76 @@ describe('validateListingDetails', () => {
       );
     });
 
-    it('keeps the upset row over an upset price in the Description', () => {
-      expect(
-        validate({ upsetAmount: '$41,000.00', description: 'The approximate upset price is $45,000.00.' }).details
-          .upsetAmount,
-      ).toBe(41000);
+    describe('an upset row on a page that states no judgment', () => {
+      it('gives way to the upset price in a Salem page’s Description, without a warning', () => {
+        const raw = parseLegacyListingDetails(readFixture('listingDetailsLegacySalem.html'));
+
+        expect(raw).toMatchObject({ upsetAmount: '$275,983.46' });
+        expect(raw).not.toHaveProperty('judgment');
+
+        const { details, warnings } = validateListingDetails(raw);
+
+        expect(details).toMatchObject({ upsetAmount: 292458.61, judgment: null });
+        expect(warnings.map(({ field }) => field)).not.toContain('upsetAmount');
+      });
+
+      // Each from a stored listing's row and Description.
+      it.each([
+        ['$230,621.86', 'UPSET AMOUNT PURSUANT TO NJSA 2A:50-64 (12)(5)(a) IS $687,822.40.', 687822.4],
+        ['$385,547.19', 'THE ESTIMATED UPSET AMOUNT FOR THE SALE IS CURRENTLY $176,600.00', 176600],
+        ['$1,979,098.72', 'APPROXIMATE UPSET AMOUNT: $650,000.00. OCCUPANCY STATUS: OCCUPIED.', 650000],
+        ['$0.00', 'APPROX UPSET PRICE IS $609,000.00', 609000],
+      ])('of %j gives way to %j', (upsetAmount, description, expected) => {
+        expect(validate({ upsetAmount, description })).toMatchObject({
+          details: { upsetAmount: expected },
+          warnings: [],
+        });
+      });
+
+      it.each([
+        ['$643,921.51', 'APPROX UPSET PRICE IS $693, 000.00 PROPERTY STATUS', 643921.51, '$693'],
+        ['$1,386,753.21', 'UPSET PRICE: $100.00 PRINCIPAL AMOUNT DUE: $1,386,753.21', 1386753.21, '$100.00'],
+      ])('of %j is kept, with a warning, over %j', (upsetAmount, description, expected, value) => {
+        expect(validate({ upsetAmount, description })).toMatchObject({
+          details: { upsetAmount: expected },
+          warnings: [{ field: 'upsetAmount', value, reason: expect.stringContaining(`upset row's ${upsetAmount}`) }],
+        });
+      });
+
+      it.each([
+        ['5 times the row', '$500.00', 500, 0],
+        ['over 5 times the row', '$500.01', 100, 1],
+        ['a fifth of the row', '$20.00', 20, 0],
+        ['under a fifth of the row', '$19.99', 100, 1],
+      ])('is compared with an upset price %s', (_case, figure, expected, warningCount) => {
+        const { details, warnings } = validate({ upsetAmount: '$100.00', description: `UPSET PRICE: ${figure}` });
+
+        expect(details.upsetAmount).toBe(expected);
+        expect(warnings).toHaveLength(warningCount);
+      });
+
+      it('is kept without a warning when the notice’s upset price is malformed', () => {
+        expect(
+          validate({
+            upsetAmount: '$350,050.00',
+            description: 'UPSET AT SALE: $445,00.00. OCCUPANCY: OWNER OCCUPIED PRIOR LIENS: US BANK, NA $620,000.00',
+          }),
+        ).toMatchObject({ details: { upsetAmount: 350050 }, warnings: [] });
+      });
+    });
+
+    describe('an upset row on a page that states a judgment', () => {
+      // From a stored Hudson listing's rows and Description.
+      it('is kept over an upset price in the Description, without a warning', () => {
+        expect(
+          validate({
+            upsetAmount: '$715,800.00',
+            judgment: '$514,114.49',
+            description:
+              'APPROXIMATE UPSET AMOUNT: $593,000.00 *NOTE THIS UPSET PRICE IS SUBJECT TO INCREASE AS OF THE DATE OF THE SALE',
+          }),
+        ).toMatchObject({ details: { upsetAmount: 715800, judgment: 514114.49 }, warnings: [] });
+      });
     });
 
     describe('an upset row that isn’t an amount', () => {

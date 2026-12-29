@@ -43,6 +43,17 @@ describe('extractUpsetAmount', () => {
     ],
     ['blank text', ''],
     ['a typo that runs the figure on', 'UPSET ON THE DATE OF SALE (APPROXIMATE ): $167,5000.00 OCCUPANCY'],
+    // The next three are from archived pages: the first figure is malformed, and a tax or a lien follows it.
+    [
+      'a malformed figure followed by a tax',
+      "Approximate Upset Price is $416,686.236 for the Sheriff's Sale Pursuant to a municipal tax search dated " +
+        'November 5, 2026 Subject to 2026 4th quarter taxes due 11/1/2026, $1,792.94 OPEN',
+    ],
+    [
+      'a malformed figure followed by a lien',
+      'UPSET AT SALE: $445,00.00. OCCUPANCY: OWNER OCCUPIED PRIOR LIENS: US BANK, NA $620,000.00',
+    ],
+    ['a figure with a digit too many', 'Estimated upset bid amount: $373,2000.00, plus any additional sums'],
     ['an upset phrase with no figure', 'The upset price will be announced at the sale.'],
   ])('finds nothing in %s', (_case, text) => {
     expect(extractUpsetAmount(text)).toBeUndefined();

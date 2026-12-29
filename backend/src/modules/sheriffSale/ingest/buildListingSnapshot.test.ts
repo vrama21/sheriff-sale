@@ -123,10 +123,10 @@ describe('buildListingSnapshot', () => {
   });
 
   // Recorded before the module restructure. A change here means every stored listing would compare `updated` on its
-  // next sync, so it has to be deliberate.
+  // next sync, so it has to be deliberate. Salem's changed once since, when its notice's upset price replaced its upset row.
   it.each([
     ['listingDetailsPassaic.html', 'Passaic', 'd22506ef5247200fdac67845d20fba8748e1bb5de21b0efe7bcfa4e30431e303'],
-    ['listingDetailsLegacySalem.html', 'Salem', 'e402432e6a9a23fe893dec05ce2bae8812b95f9e8fcfa91c151a263dc1da5188'],
+    ['listingDetailsLegacySalem.html', 'Salem', '550b8342e187effc337d0fa63244faf88026292d922fdd0a181717986b0aa5cc'],
   ] as const)('keeps the content hash of the %s fixture', (fixture, county, hash) => {
     const page = parseListingSnapshot(readFixture(fixture));
 
