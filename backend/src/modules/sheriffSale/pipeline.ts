@@ -33,12 +33,18 @@ export type CountyParseSummary = {
   fieldWarnings: number;
 };
 
+/** Where the latest search lists a listing. `ambiguous` means its sheriff number is listed, but no one row is its own. */
+export type CurrentPropertyId =
+  | { status: 'found'; propertyId: number }
+  | { status: 'notListed' }
+  | { status: 'ambiguous'; rows: number };
+
 /** A county run's current property IDs, which the site regenerates every 10 minutes or so. */
 export type CountyPropertyIds = {
   /** Counts completed refreshes, so a listing redirected on IDs that have since been refreshed just retries. */
   generation: () => number;
-  /** The listing's property ID on the latest search, or undefined when that search doesn't list its sheriff number. */
-  current: (listing: CountyListing) => number | undefined;
+  /** Finds the listing's property ID on the latest search. A listing without a sheriff number keeps its own ID. */
+  current: (listing: CountyListing) => CurrentPropertyId;
   /**
    * Searches the county again for its current property IDs. Listings redirected on the same IDs share one search, and
    * a listing redirected on IDs that have since been refreshed resolves true without searching. Resolves false when
@@ -47,31 +53,25 @@ export type CountyPropertyIds = {
   refresh: (staleGeneration: number) => Promise<boolean>;
 };
 
-/** Maps each sheriff number to its property ID, leaving out a sheriff number the page lists more than once. */
-const indexBySheriffId = (listings: CountyListing[]): Map<string, number> => {
-  const index = new Map<string, number>();
-  const repeated = new Set<string>();
+/** Groups the page's rows by sheriff number. A sheriff sale of several properties lists each one in its own row. */
+const groupBySheriffId = (listings: CountyListing[]): Map<string, CountyListing[]> => {
+  const groups = new Map<string, CountyListing[]>();
 
-  listings.forEach(({ propertyId, sheriffId }) => {
-    if (sheriffId === undefined) {
-      return;
+  listings.forEach((listing) => {
+    if (listing.sheriffId !== undefined) {
+      groups.set(listing.sheriffId, [...(groups.get(listing.sheriffId) ?? []), listing]);
     }
-
-    if (index.has(sheriffId)) {
-      repeated.add(sheriffId);
-    }
-
-    index.set(sheriffId, propertyId);
   });
 
-  repeated.forEach((sheriffId) => index.delete(sheriffId));
-
-  return index;
+  return groups;
 };
+
+const normaliseAddress = (address: string | undefined) => address?.replace(/\s+/g, ' ').trim().toUpperCase();
 
 /**
  * Tracks a county's property IDs through the run. A listing keeps its sheriff number when the site regenerates its
- * property ID, so a refreshed search finds the listing's new ID by its sheriff number.
+ * property ID, so a refreshed search finds the listing's new ID by its sheriff number, and by its address too when
+ * several properties share that number.
  */
 export const createCountyPropertyIds = (
   client: NewJerseySheriffSaleHttpClient,
@@ -79,16 +79,32 @@ export const createCountyPropertyIds = (
   listings: CountyListing[],
 ): CountyPropertyIds => {
   let generation = 0;
-  let bySheriffId = indexBySheriffId(listings);
+  const firstSearch = groupBySheriffId(listings);
+  let latestSearch = firstSearch;
   let refreshes = 0;
   let refreshing: Promise<boolean> | undefined;
 
-  const current = (listing: CountyListing) => {
-    if (generation === 0) {
-      return listing.propertyId;
+  const current = (listing: CountyListing): CurrentPropertyId => {
+    if (generation === 0 || listing.sheriffId === undefined) {
+      return { status: 'found', propertyId: listing.propertyId };
     }
 
-    return listing.sheriffId === undefined ? undefined : bySheriffId.get(listing.sheriffId);
+    const rows = latestSearch.get(listing.sheriffId);
+
+    if (!rows) {
+      return { status: 'notListed' };
+    }
+
+    // A number that was shared on the first search can be down to one row, which may be another property's.
+    const isShared = rows.length > 1 || (firstSearch.get(listing.sheriffId)?.length ?? 0) > 1;
+    const address = normaliseAddress(listing.address);
+    const matches = isShared
+      ? rows.filter((row) => address !== undefined && normaliseAddress(row.address) === address)
+      : rows;
+
+    return matches.length === 1
+      ? { status: 'found', propertyId: matches[0].propertyId }
+      : { status: 'ambiguous', rows: rows.length };
   };
 
   const refresh = (staleGeneration: number): Promise<boolean> => {
@@ -112,7 +128,7 @@ export const createCountyPropertyIds = (
 
       try {
         const html = await getCountyListingsHtml(client, county, { refresh: refreshNumber });
-        bySheriffId = indexBySheriffId(await parseCountyListings(html));
+        latestSearch = groupBySheriffId(await parseCountyListings(html));
       } catch (error) {
         console.error(`Failed to refresh the property IDs of ${county} County`, error);
 
@@ -132,8 +148,27 @@ export const createCountyPropertyIds = (
   return { generation: () => generation, current, refresh };
 };
 
-const noLongerListed = (county: NJCounty, listing: CountyListing, options?: ErrorOptions) =>
-  new Error(`Listing ${listing.sheriffId} is no longer on the ${county} County listings page`, options);
+const currentPropertyIdOrThrow = (
+  county: NJCounty,
+  listing: CountyListing,
+  propertyIds: CountyPropertyIds,
+  options?: ErrorOptions,
+): number => {
+  const current = propertyIds.current(listing);
+
+  switch (current.status) {
+    case 'found':
+      return current.propertyId;
+    case 'notListed':
+      throw new Error(`Listing ${listing.sheriffId} is no longer on the ${county} County listings page`, options);
+    case 'ambiguous':
+      throw new Error(
+        `Listing ${listing.sheriffId} can't be matched to one row of the ${county} County listings page ` +
+          `(rows with its sheriff number: ${current.rows}, address: ${listing.address ?? 'blank'})`,
+        options,
+      );
+  }
+};
 
 /**
  * Fetches the listing's details page under its current property ID. A redirect usually means the site has regenerated
@@ -148,11 +183,7 @@ const fetchListingDetailsHtml = async (
   propertyIds: CountyPropertyIds | undefined,
 ): Promise<{ html: string; propertyId: number }> => {
   const generation = propertyIds?.generation() ?? 0;
-  const propertyId = propertyIds ? propertyIds.current(listing) : listing.propertyId;
-
-  if (propertyId === undefined) {
-    throw noLongerListed(county, listing);
-  }
+  const propertyId = propertyIds ? currentPropertyIdOrThrow(county, listing, propertyIds) : listing.propertyId;
 
   try {
     return { html: await getListingDetailsHtml(client, { propertyId }), propertyId };
@@ -165,11 +196,7 @@ const fetchListingDetailsHtml = async (
       throw error;
     }
 
-    const refreshedPropertyId = propertyIds.current(listing);
-
-    if (refreshedPropertyId === undefined) {
-      throw noLongerListed(county, listing, { cause: error });
-    }
+    const refreshedPropertyId = currentPropertyIdOrThrow(county, listing, propertyIds, { cause: error });
 
     if (refreshedPropertyId === propertyId) {
       throw error;

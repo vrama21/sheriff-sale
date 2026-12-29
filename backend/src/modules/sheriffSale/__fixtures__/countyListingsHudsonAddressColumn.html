@@ -1,0 +1,904 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+    <title>Sales Listing</title>
+
+    <link href="/Content/bootstrap.min.css" rel="stylesheet"/>
+<link href="/Content/site.css" rel="stylesheet"/>
+
+
+<link href="/Content/County/00895.css" rel="stylesheet"/>
+
+
+    <script src="/Scripts/jquery-1.10.2.js"></script>
+
+
+    <script src="/Scripts/modernizr-2.6.2.js"></script>
+
+</head>
+<body>
+    
+    <div>
+        
+
+
+<script>
+    function doClearBtnClick() {
+        const controls = document.querySelectorAll(".form-control");
+
+        for (var i = 0; i < controls.length; i++) {
+            document.getElementById(controls[i].id).value = '';
+        }
+    }
+
+    function getSearchCriteria(isOpen) {
+        try {
+            $.ajax({
+                type: 'GET',
+                data: "IsOpen=" + isOpen,
+                url: 'GetSearchCriteria',
+                dataType: "JSON",
+                cache: false,
+                success: criteriaSuccess,
+                error: criteriaError
+            });
+        }
+        catch (err) {
+            handleError('0001');
+        }
+    }
+
+    function getRadioButtonSearchCriteria(isOpen, radioButtonValue) {
+        try {
+            $.ajax({
+                type: 'GET',
+                data: "IsOpen=" + isOpen + "&RadioButtonValue=" + radioButtonValue,
+                url: 'GetRadioButtonSearchCriteria',
+                dataType: "JSON",
+                cache: false,
+                success: radioButtonCriteriaSuccess,
+                error: criteriaError
+            });
+        }
+        catch (err) {
+            handleError('0005');
+        }
+    }
+
+    function radioButtonCriteriaSuccess(data) {
+        try {
+            //clear select lists and re-populate with JSON results
+            var cboCity = $('#CityDesc');
+            cboCity.empty();
+            $.each(data[0], function (i, val) {
+                cboCity.append('<option id="' + val + '">' + val + '</option>');
+            });
+
+            var cboPropertyStatusDate = $('#PropertyStatusDate');
+            cboPropertyStatusDate.empty();
+            $.each(data[1], function (i, val) {
+                cboPropertyStatusDate.append('<option id="' + val + '">' + val + '</option>');
+            });
+
+            var cboMonthNumber = $('#MonthNumber');
+            cboMonthNumber.empty();
+            $.each(data[2], function (i, val) {
+                cboMonthNumber.append('<option id="' + val.MonthNumber + '">' + val.MonthName + '</option>');
+            });
+
+            ////SC-4275 - LA Orleans set default Auction Date; for all other counties this element will be empty
+            // Set default PropertyStatusDate after cboMonthNumber has been populated, see dateChanged()
+            // Would really like to see an object with properties returned from API instead of an array; order cannot change now or indexing will be wrong
+            if (data.length === 5 && !!data[4]) {
+                cboPropertyStatusDate.val(data[4]).change();    // fires the change event so that dateChanged() handler is called; it blanks out the month dropdown
+            }
+
+            // Note that on submit the entire view is re-rendered but since PropertyStatusDate is properly set the default value is correct.
+            $("form").submit();
+
+        }
+        catch (err) {
+            handleError('0006');
+        }
+    }
+
+    function criteriaSuccess(data) {
+        try {
+            //clear select lists and re-populate with JSON results
+            var cboCity = $('#CityDesc');
+            cboCity.empty();
+            $.each(data[0], function (i, val) {
+                cboCity.append('<option id="' + val + '">' + val + '</option>');
+            });
+
+            var cboPropertyStatusDate = $('#PropertyStatusDate');
+            cboPropertyStatusDate.empty();
+            $.each(data[1], function (i, val) {
+                cboPropertyStatusDate.append('<option id="' + val + '">' + val + '</option>');
+            });
+
+            var cboMonthNumber = $('#MonthNumber');
+            cboMonthNumber.empty();
+            $.each(data[2], function (i, val) {
+                cboMonthNumber.append('<option id="' + val.MonthNumber + '">' + val.MonthName + '</option>');
+            });
+        }
+        catch (err) {
+            handleError('0002');
+        }
+    }
+
+    function criteriaError(data) {
+        //alert(JSON.stringify(data));
+        handleError('0003');
+    }
+
+    function monthChanged() {
+        try {
+            $('#PropertyStatusDate').val('');
+            $('#monthChangeFeedback').text('Sales month changed');
+        }
+        catch (err) {
+            handleError('0004');
+        }
+    }
+
+    function dateChanged(selected) {
+
+        try {
+            $('#MonthNumber').val('');
+            $(selected).find('option[value="' + selected.value + '"]').attr("selected", true);
+            $('#dateChangeFeedback').text('Sales date changed to ' + selected.value);
+        }
+        catch (err) {
+            handleError('0004');
+        }
+    }
+
+    function handleError(errCode) {
+        $('#ErrorLabel').css('visibility', 'visible');
+        $('#ErrorLabel').text('An error has occurred.  Please refresh this web page and try again. (' + errCode + ')');
+    }
+
+    function openTab(url) {
+        window.open(url, "_blank");
+    }
+</script>
+
+
+<main class="search-container">
+    <table style="width:100%">
+        <tr>
+            <th>
+
+                    <h1>Hudson County, NJ - Foreclosure Sales Listing <span style="color:#595959; font-size:large;">(last updated: 12/28/2026 7:00:00 PM)</span></h1>
+                    <div>This site is provided as a public service by the Hudson County Sheriff's Office and is only intended to be general summary information to the public.  The Hudson County Sheriff's Office does not warrant the accuracy, completeness, or timeliness of this information.  For all listings click the search tab. To limit search fill in details and click search tab.</div>
+                                
+                <span id="ErrorLabel" class="btn-danger" style="visibility:hidden"></span>
+            </th>
+           
+        </tr>
+    </table>
+
+<form action="/Sales/SalesSearch" class="form-horizontal" id="search_form" method="post" role="form">        <div class="hidden-print">
+        <br />
+        <div class="form-group">
+            <div class="col-sm-9 row">
+                <div class="col-sm-2">
+                    <input type="submit" value="Search" class="btn btn-primary" />
+                </div>
+                <div class="col-sm-2">
+                    <input type="button" value="Clear" class="btn btn-primary" onclick="doClearBtnClick()" />
+                </div>
+            </div>
+            <div class="row"> </div>
+            <br />
+                <div class="col-sm-12" row>
+                    <div class="col-sm-7">
+                    </div>
+                    <fieldset class="col-sm-5" row>
+                        <legend>Status</legend>
+                        <div class="col-sm-6">
+                            <input Checked="checked" checked="checked" id="open-radio" name="IsOpen" onClick="getSearchCriteria(true)" type="radio" value="true" /> 
+                            <label for="open-radio">Open </label>
+                        </div>
+                        <div class="col-sm-6">
+                            <input id="sold-radio" name="IsOpen" onClick="getSearchCriteria(false)" type="radio" value="false" /> 
+                            <label for="sold-radio">Sold\Cancelled </label>
+                        </div>
+                    </fieldset>
+                </div>
+        </div>
+  
+
+                <div class="form-group">
+                    <div class="col-sm-1 control-label text-nowrap"><label for="SheriffNumber">Sheriff #:</label></div>
+                    <div class="col-sm-4"><input class="form-control" id="SheriffNumber" name="SheriffNumber" type="text" value="" /></div>
+                    <div class="col-sm-1"></div>
+                <div class="col-sm-1 control-label text-nowrap" style="font-weight: bold" for="PropertyStatusDate">Sales Date:</div>
+                <div class="col-sm-5 row">
+                    <div class="col-sm-5">
+                        <label for="PropertyStatusDate" class="sr-only">Sales Date</label>
+                        <select class="form-control" id="PropertyStatusDate" name="PropertyStatusDate" onChange="dateChanged(this)"><option value=""></option>
+<option value="01/07/2027">01/07/2027</option>
+<option value="01/21/2027">01/21/2027</option>
+<option value="02/04/2027">02/04/2027</option>
+<option value="02/18/2027">02/18/2027</option>
+<option value="03/04/2027">03/04/2027</option>
+</select>
+                    </div>
+                    <div class="col-sm-1 control-label text-nowrap" style="font-weight: bold">or</div>
+                    <div class="col-sm-5">
+                        <label for="MonthNumber" class="sr-only">Sales Month</label>
+                        <select class="form-control" data-val="true" data-val-number="The field MonthNumber must be a number." data-val-required="The MonthNumber field is required." id="MonthNumber" name="MonthNumber" onChange="monthChanged()"><option selected="selected" value="0"></option>
+<option value="1">January</option>
+<option value="2">February</option>
+<option value="3">March</option>
+</select>
+                    </div>
+                </div>
+                </div>
+                <div class="form-group">
+                    <div class="col-sm-1 control-label text-nowrap"><label for="PlaintiffTitle">Plaintiff:</label></div>
+                    <div class="col-sm-4"><input class="form-control" id="PlaintiffTitle" name="PlaintiffTitle" type="text" value="" /></div>
+                    <div class="col-sm-1"></div>
+                    <div class="col-sm-1 control-label text-nowrap"><label for="DefendantTitle">Defendant:</label></div>
+                    <div class="col-sm-4"><input class="form-control" id="DefendantTitle" name="DefendantTitle" type="text" value="" /></div>
+                </div>
+                <div class="form-group">
+                    <div class="col-sm-1 control-label text-nowrap"><label for="Address">Address:</label></div>
+                    <div class="col-sm-4"><input class="form-control" id="Address" name="Address" type="text" value="" /></div>
+                    <div class="col-sm-1"></div>
+                    <div><label class="col-sm-1 control-label text-nowrap" for="CityDesc">City:</label></div>
+                    <div class="col-sm-5">
+                        <select class="form-control" id="CityDesc" name="CityDesc"><option value=""></option>
+<option value="BAYONNE">BAYONNE</option>
+<option value="HARRISON">HARRISON</option>
+<option value="HOBOKEN">HOBOKEN</option>
+<option value="JERSEY CITY">JERSEY CITY</option>
+<option value="KEARNY">KEARNY</option>
+<option value="NORTH BERGEN">NORTH BERGEN</option>
+<option value="SECAUCUS">SECAUCUS</option>
+<option value="UNION CITY">UNION CITY</option>
+<option value="WEEHAWKEN">WEEHAWKEN</option>
+<option value="WEST NEW YORK">WEST NEW YORK</option>
+</select>
+                    </div>
+                </div>
+
+    <div>
+
+        <br />
+    </div>
+    <h2><span style="color:#595959; font-size: large;" class="hidden-print">Click the Details link next to the property to view additional information. (66 search results)</span></h2>
+</div>
+
+    <div>
+        <table class="table table-striped ">
+            <thead>
+                <tr>
+                        <th class="hidden-print" aria-label="Property Link"></th>
+
+                            <th>Sheriff #</th>
+                            <th>Sales Date</th>
+                            <th>Address</th>
+                            <th>Plaintiff</th>
+                            <th>Defendant</th>
+
+                </tr>
+            </thead>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321242054" style="color: #255783;">View Details</a></td>
+
+                                    <td>20050620</td>
+                                    <td>1/7/2027</td>
+                                    <td>75 HARMON STREET JERSEY CITY NJ 07304</td>
+                                    <td>OCEANFIRST BANK</td>
+                                    <td>DOROTHY GREEN; UNITED STATES OF AMERICA</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321242086" style="color: #255783;">View Details</a></td>
+
+                                    <td>20052986</td>
+                                    <td>1/7/2027</td>
+                                    <td>198-200 W 31ST STREET BAYONNE NJ 07002</td>
+                                    <td>GS MORTGAGE-BACKED SECURITIES TRUST 2018-RPL1</td>
+                                    <td>DAVID CURIAZZA; BLUE FOUNDRY BANK F/K/A BOILING SPRINGS SAVINGS BANK; GENERAL PLUMBING SUPPLY INC.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321242131" style="color: #255783;">View Details</a></td>
+
+                                    <td>20054640</td>
+                                    <td>1/7/2027</td>
+                                    <td>333 FORREST STREET JERSEY CITY NJ 07304</td>
+                                    <td>DEUTSCHE BANK NATIONAL TRUST COMPANY, AS TRUSTEE FOR MORGAN STANLEY ABS CAPITAL I INC. TRUST 2006-HE4, MORTGAGE PASS-THROUGH CERTIFICATES, SERIES 2006-HE4</td>
+                                    <td>MICHAEL DAVU, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321242768" style="color: #255783;">View Details</a></td>
+
+                                    <td>20061711</td>
+                                    <td>1/7/2027</td>
+                                    <td>177 ORIENT STREET BAYONNE NJ 07002</td>
+                                    <td>PROVIDENT FUNDING ASSOCIATES, L.P.</td>
+                                    <td>WILLIAM WARGO, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321242981" style="color: #255783;">View Details</a></td>
+
+                                    <td>20062516</td>
+                                    <td>1/7/2027</td>
+                                    <td>75 LAIDLAW AVENUE JERSEY CITY NJ 07306</td>
+                                    <td>U.S. BANK TRUST COMPANY, NATIONAL ASSOCIATION, AS TRUSTEE FOR VELOCITY COMMERCIAL CAPITAL LOAN TRUST 2022-3</td>
+                                    <td>THE MBEH GROUP, LLC, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243009" style="color: #255783;">View Details</a></td>
+
+                                    <td>20062694</td>
+                                    <td>1/7/2027</td>
+                                    <td>217 4TH STREET JERSEY CITY NJ 07302</td>
+                                    <td>WILMINGTON SAVINGS FUND SOCIETY, FSB, AS OWNER TRUSTEE OF THE RESIDENTIAL CREDIT OPPORTUNITIES TRUST IX-A</td>
+                                    <td>C &amp; Z 217 4TH STREET LLC; ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243041" style="color: #255783;">View Details</a></td>
+
+                                    <td>20062887</td>
+                                    <td>1/7/2027</td>
+                                    <td>2-4 FULTON STREET UNIT 1B WEEHAWKEN NJ 07086</td>
+                                    <td>DEUTSCHE BANK NATIONAL TRUST COMPANY AS TRUSTEE FOR HS1 ASSET SECURITIZATION CORPORATION 2006-OPT1 MORTGAGE PASS-THROUGH CERTIFICATES, SERIES 2006-OPT1</td>
+                                    <td>RICCARDO D&#39;IPPOLITO, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243064" style="color: #255783;">View Details</a></td>
+
+                                    <td>20063121</td>
+                                    <td>1/7/2027</td>
+                                    <td>2032 HARMON COVE TOWER SECAUCUS NJ 07094</td>
+                                    <td>HARMON COVE TOWERS I CONDOMIMINIUM ASSOCIATION, INC., A NEW JERSEY NONPROFIT CORPORATION</td>
+                                    <td>SANDRA SCHWARTZ</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243146" style="color: #255783;">View Details</a></td>
+
+                                    <td>20063276</td>
+                                    <td>1/7/2027</td>
+                                    <td>15 NORTH STREET BAYONNE NJ 07002</td>
+                                    <td>U.S. BANK TRUST COMPANY, NATIONAL ASSOCIATION NOT IN ITS INDIVIDUAL CAPACITY BUT SOLELY AS INDENTURE TRUSTEE OF CIM TRUST 2023-R4</td>
+                                    <td>DANIEL P. BOCK JR</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243225" style="color: #255783;">View Details</a></td>
+
+                                    <td>20063430</td>
+                                    <td>1/7/2027</td>
+                                    <td>172 NEW YORK AVENUE APT 2L JERSEY CITY NJ 07307</td>
+                                    <td>U.S. BANK TRUST NATIONAL ASSOCIATION, NOT IN ITS INDIVIDUAL CAPACITY BUT SOLELY AS OWNER TRUSTEE FOR RCF 2 ACQUISITION TRUST</td>
+                                    <td>NEW YORK AVE JERSEY LLC; VOLVIE BROWN; ISIDORE BLEIER; STATE OF NEW JERSEY</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243236" style="color: #255783;">View Details</a></td>
+
+                                    <td>20063600</td>
+                                    <td>1/7/2027</td>
+                                    <td>603 18TH STREET UNION CITY NJ 07087</td>
+                                    <td>NEWREZ LLC D/B/A SHELLPOINT MORTGAGE SERVICING</td>
+                                    <td>INDIRA V. GAMEZ; UNITED STATES OF AMERICA</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243302" style="color: #255783;">View Details</a></td>
+
+                                    <td>20063695</td>
+                                    <td>1/7/2027</td>
+                                    <td>551 OBSERVER HWY 10H HOBOKEN NJ 07030</td>
+                                    <td>ALLEGACY FEDERAL CREDIT UNION</td>
+                                    <td>BRIAN P. NAUS, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243389" style="color: #255783;">View Details</a></td>
+
+                                    <td>20063944</td>
+                                    <td>1/7/2027</td>
+                                    <td>314 64TH STREET WEST NEW YORK NJ 07093</td>
+                                    <td>FINANCE OF AMERICA REVERSE LLC</td>
+                                    <td>EDWARD AWILOWSKI, HIS HEIRS, DEVISES AND PERSONAL REPRESENTATIVES, AND THEIR OR ANY OF THEIR SUCCESSORS IN RIGHT, TITLE AND INTEREST; UNITED STATES OF AMERICA; STATE OF NEW JERSEY</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243406" style="color: #255783;">View Details</a></td>
+
+                                    <td>20063967</td>
+                                    <td>1/7/2027</td>
+                                    <td>172 NEW YORK AVENUE APT. 1R JERSEY CITY NJ 07307</td>
+                                    <td>U.S. BANK TRUST NATIONAL ASSOCIATION NOT IN ITS INDIVIDUAL CAPACITY BUT SOLELY AS OWNER TRUSTEE FOR RCF 2 ACQUISITION TRUST</td>
+                                    <td>NEW YORK AVENUE JERSEY, LLC; VOLVIE BROWN; ISIDORE BLEIER; STATE OF NEW JERSEY</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243427" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064021</td>
+                                    <td>1/7/2027</td>
+                                    <td>50 GRACE STREET APT. 2L AND APT 2R JERSEY CITY NJ 07307</td>
+                                    <td>ACT FUND 3, LLC</td>
+                                    <td>GRACE STREET JERSEY CITY LLC AND VOLVIE BROWN</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243438" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064046</td>
+                                    <td>1/7/2027</td>
+                                    <td>42 IVY STREET KEARNY NJ 07032</td>
+                                    <td>U.S. BANK NATIONAL ASSOCIATION</td>
+                                    <td>RUPERTO HERNANDEZ JR, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243443" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064050</td>
+                                    <td>1/7/2027</td>
+                                    <td>463 PALISADE AVENUE JERSEY CITY NJ 07307</td>
+                                    <td>E&amp;C ASSETS, LLC</td>
+                                    <td>463 PALISADE AVE, LLC; ETTA OSTREICHER</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243449" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064104</td>
+                                    <td>1/7/2027</td>
+                                    <td>52 MCADOO AVENUE JERSEY CITY NJ 07305</td>
+                                    <td>U.S. BANK TRUST COMPANY, NATIONAL ASSOCIATION, AS TRUSTEE, AS SUCCESSOR-IN-INTEREST TRUSTEE TO LASALLE BANK NATIONAL ASSOCIATION, AS TRUSTEE FOR BEAR STEARNS ASSET BACKED SECURITIES I TRUST 2006-HE10, ASSET-BACKED CERTIFICATES SERIES 2006-HE10</td>
+                                    <td>LYDIA R. BANTILAN, ET AL</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243454" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064115</td>
+                                    <td>1/7/2027</td>
+                                    <td>172 NEW YORK AVENUE APT. 3L JERSEY CITY NJ 07307</td>
+                                    <td>U.S BANK TRUST NATIONAL ASSOCIATION, NOT IN ITS INDIVIDUAL CAPACITY BUT SOLELY AS OWNER TRUSTEE FOR RCF 2 ACQUISITION TRUST</td>
+                                    <td>NEW YORK AVENUE JERSEY, LLC; VOLVIE BROWN ISIDORE BLEIER; STATE OF NEW JERSEY</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243459" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064124</td>
+                                    <td>1/7/2027</td>
+                                    <td>830 AVENUE A A/K/A 828-830 AVENUE A BAYONNE NJ 07002</td>
+                                    <td>THE BANK OF NEW YORK MELLON TRUST COMPANY, N.A., AS SUCCESSOR-IN-INTEREST TO ALL PERMITTED SUCCESSORS AND ASSIGNS OF JPMORGAN CHASE BANK, AS TRUSTEE, FOR CERTIFICATEHOLDERS OF NOMURA ASSET ACCEPTANCE CORPORATION, MORTGAGE PASS-THROUGH CERTIFICATES, SERIES 2004-AR1</td>
+                                    <td>PETER J. CRESCI; MRS. PETER J. CRESCI, HIS WIFE; JENNIFER L. CRESCI; MR. CRESCI, HER HUSBAND; STATE OF NEW JERSEY; WELLS FARGO BANK, N.A.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243475" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064145</td>
+                                    <td>1/7/2027</td>
+                                    <td>170 NEPTUNE AVENUE JERSEY CITY NJ 07305</td>
+                                    <td>AMERISAVE MORTGAGE CORPORATION</td>
+                                    <td>JANAY ASHLEY ANDERSON, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243484" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064155</td>
+                                    <td>1/7/2027</td>
+                                    <td>221 BAYVIEW AVENUE JERSEY CITY NJ 07305</td>
+                                    <td>NATIONSTAR MORTGAGE LLC</td>
+                                    <td>DAVID GOTTLIEB; TD BANK NA; AND FIRST NATIONAL BANK OF OMAHA</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243497" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064187</td>
+                                    <td>1/7/2027</td>
+                                    <td>88 MORGAN STREET UNIT 3404 JERSEY CITY NJ 07302</td>
+                                    <td>U.S. BANK TRUST NATIONAL ASSOCIATION, NOT IN ITS INDIVIDUAL CAPACITY BUT SOLELY AS OWNER TRUSTEE FOR RCF 2 ACQUISITION TRUST</td>
+                                    <td>LIUXIN YE, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243505" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064224</td>
+                                    <td>1/7/2027</td>
+                                    <td>68 BOSTWICK AVENUE JERSEY CITY NJ 07305</td>
+                                    <td>LAKEVIEW LOAN SERVICING, LLC</td>
+                                    <td>PATRICE DANIELS; AND LVNV FUNDING LLC, SUCCESSOR IN INTEREST, CROSS RIVER BANK</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243511" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064227</td>
+                                    <td>1/7/2027</td>
+                                    <td>113 LINCOLN STREET JERSEY CITY NJ 07307</td>
+                                    <td>U.S. BANK TRUST NATIONAL ASSOCIATION, AS TRUSTEE FOR LB-TREEHOUSE SERIES VI TRUST</td>
+                                    <td>113 LINCOLN STREET LLC; ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243520" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064348</td>
+                                    <td>1/7/2027</td>
+                                    <td>120 32ND STREET UNIT 2B UNION CITY NJ 07087</td>
+                                    <td>UNITY BANK</td>
+                                    <td>IVAN LOPEZ, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243593" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064464</td>
+                                    <td>1/7/2027</td>
+                                    <td>90 HUDSON STREET JERSEY CITY NJ 07302</td>
+                                    <td>WILMINGTON TRUST, NATIONAL ASSOCIATION, AS TRUSTEE, FOR THE BENEFIT OF THE HOLDERS OF BENCHMARK 2018-B1 MORTGAGE TRUST COMMERCIAL MORTGAGE PASS-THROUGH CERTIFICATES, SERIES 2018-B1, BY AND THROUGH ITS SPECIAL SERVICER, LNR PARTNERS, LLC</td>
+                                    <td>90 HUDSON WATERFRONT, LLC, AND SSC V, L.P.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243609" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064472</td>
+                                    <td>1/7/2027</td>
+                                    <td>496 TEAL PLAZA SECAUCUS NJ 07094</td>
+                                    <td>BRAVO RESIDENTIAL FUNDING TRUST 2020-RPLI</td>
+                                    <td>CHRISTIAN CORTEZ A/K/A CRISTIAN CORTEZ, JEANETTE RODRIGUEZ, FINANCIAL RESOURCES FEDERAL CREDIT UNION, MIDLAND FUNDING LLC, STATE OF NEW JERSEY</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243727" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064635</td>
+                                    <td>1/7/2027</td>
+                                    <td>40 GLENWOOD AVENUE APT 10 JERSEY CITY NJ 07306</td>
+                                    <td>NEWREZ LLC D/B/A SHELLPOINT MORTGAGE SERVICING</td>
+                                    <td>SASWATI SARKAR; GLENWOOD ASSOCIATION, INC.; JPMORGAN CHASE BANK, N.A.; CAVALRY SPV I, LLC ASSIGNEE OF CITIBANK, N.A.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243765" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064847</td>
+                                    <td>1/7/2027</td>
+                                    <td>169 SUMMIT AVENUE JERSEY CITY NJ 07304</td>
+                                    <td>GROUNDFLOOR PROPERTIES GA LLC</td>
+                                    <td>KNS PROPERTIES 2022 LLC, A NEW JERSEY LIMITED LIABILITY COMPANY</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243773" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064872</td>
+                                    <td>1/7/2027</td>
+                                    <td>2012 KERRIGAN AVENUE UNION CITY NJ 07087</td>
+                                    <td>CSMC 2021-RPL4 TRUST</td>
+                                    <td>SILVIO CEPEDA A/K/A SILVIO I. CEPEDA</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243782" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064897</td>
+                                    <td>1/7/2027</td>
+                                    <td>9029 NEW YORK AVENUE NORTH BERGEN NJ 07047</td>
+                                    <td>BALA PARTNERS LLC</td>
+                                    <td>9029 NEW YORK AVENUE LLC, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321242023" style="color: #255783;">View Details</a></td>
+
+                                    <td>20048153</td>
+                                    <td>1/21/2027</td>
+                                    <td>4533 BROWN STREET UNION CITY NJ 07087</td>
+                                    <td>PALM AVENUE HIALEAH TRUST, A DELAWARE STATUTORY TRUST, FOR AND ON BEHALF AND SOLELY WITH RESPECT TO PALM AVENUE HIALEAH TRUST, SERIES 2014-1</td>
+                                    <td>MARVIN A. REYES; DISCOVER BANK; STATE OF NEW JERSEY; THRIFT INVESTMENT CORPORATION; LOURDES SANCHEZ; RUBIBIA MEJIA</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321242242" style="color: #255783;">View Details</a></td>
+
+                                    <td>20057745</td>
+                                    <td>1/21/2027</td>
+                                    <td>203 VAN NOSTRAND AVENUE JERSEY CITY NJ 07305</td>
+                                    <td>U.S. BANK TRUST NATIONAL ASSOCIATION, NOT IN ITS INDIVIDUAL CAPACITY BUT SOLELY AS OWNER TRUSTEE FOR VRMTG ASSET TRUST</td>
+                                    <td>DARRYL H. HARRIS; MRS. DARRYL HARRIS, HIS WIFE; PROFIT PLANNER; STATE OF NEW JERSEY; COUNTY OF CAMDEN; ARROW FINANCIAL SERVICES N/K/A NAVIENT SOLUTIONS, LLC</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243379" style="color: #255783;">View Details</a></td>
+
+                                    <td>20063880</td>
+                                    <td>1/21/2027</td>
+                                    <td>95 ORIENT AVENUE JERSEY CITY NJ 07305</td>
+                                    <td>SANTANDER BANK, N.A.</td>
+                                    <td>DEBRA MARIE HENDON, HER HEIRS, DEVISEES AND PERSONAL REPRESENTATIVES 1-5 AND HIS, HERS, THEIR OR ANY OF THEIR SUCCESSORS IN RIGHT, TITLE AND INTEREST; MR. HENDON, HUSBAND OF DEBRA MARIE HENDON; UNITED STATES OF AMERICA AND STATE OF NEW JERSEY</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243534" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064352</td>
+                                    <td>1/21/2027</td>
+                                    <td>483 BERGEN AVENUE JERSEY CITY NJ 07304</td>
+                                    <td>PNC BANK, NATIONAL ASSOCIATION</td>
+                                    <td>HOWARD SMITH, JR., ET ALS.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243559" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064357</td>
+                                    <td>1/21/2027</td>
+                                    <td>328 LIBERTY AVENUE JERSEY CITY NJ 07307</td>
+                                    <td>WILMINGTON SAVINGS FUND SOCIETY, FSB, AS TRUSTEE OF THE ELLINGTON FINANCIAL MORTGAGE TRUST 2020-2</td>
+                                    <td>BENSON PHILLIPS, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243805" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064926</td>
+                                    <td>1/21/2027</td>
+                                    <td>47 E 36TH STREET BAYONNE NJ 07002</td>
+                                    <td>NATIONSTAR MORTGAGE LLC</td>
+                                    <td>ARIS C. LABAN; MR. LABAN, HUSBAND OF ARIS C. LABAN</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243821" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064927</td>
+                                    <td>1/21/2027</td>
+                                    <td>117 ATLANTIC STREET JERSEY CITY NJ 07304</td>
+                                    <td>NEXTRES CAPITAL, LLC</td>
+                                    <td>GLASSES GROUP LLC, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243837" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064973</td>
+                                    <td>1/21/2027</td>
+                                    <td>212-214 65TH STREET WEST NEW YORK NJ 07093</td>
+                                    <td>JPMORGAN CHASE BANK, NATIONAL ASSOCIATION</td>
+                                    <td>FRANKLIN MEDINA, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243857" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064984</td>
+                                    <td>1/21/2027</td>
+                                    <td>72 ARLINGTON AVENUE JERSEY CITY NJ 07305</td>
+                                    <td>SPENCER SAVINGS BANK, SLA</td>
+                                    <td>KIRKLAND VENTURE 72 LLC AND MOSES SCHWARTZ</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243877" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064999</td>
+                                    <td>1/21/2027</td>
+                                    <td>1400 NEW YORK AVENUE UNION CITY NJ 07087</td>
+                                    <td>WILMINGTON SAVINGS FUND SOCIETY, FSB, AS TRUSTEE FOR DISCOVERY MORTGAGE LOAN TRUST</td>
+                                    <td>ROGELIO OCAMPO; MARIA OCAMPO; RICCARDO OCAMPO; UNITED STATES OF AMERICA</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243895" style="color: #255783;">View Details</a></td>
+
+                                    <td>20065000</td>
+                                    <td>1/21/2027</td>
+                                    <td>810 SPINNAKER COURT SECAUCUS NJ 07094</td>
+                                    <td>DEUTSCHE BANK NATIONAL TRUST COMPANY, AS TRUSTEE FOR HOME EQUITY MORTGAGE LOAN ASSET-BACKED TRUST, SERIES INABS 2005-A, HOME EQUITY MORTGAGE LOAN ASSET-BACKED CERTIFICATES, SERIES INABS 2005-A</td>
+                                    <td>DANIELLE LEWIS-MCLAURIN, ET. AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243911" style="color: #255783;">View Details</a></td>
+
+                                    <td>20065026</td>
+                                    <td>1/21/2027</td>
+                                    <td>78 MADISON AVENUE JERSEY CITY NJ 07304</td>
+                                    <td>DEUTSCHE BANK NATIONAL TRUST COMPANY, AS TRUSTEE FOR MORGAN STANLEY CAPITAL I INC. TRUST 2006-HE2, MORTGAGE PASS-THROUGH CERTIFICATES, SERIES 2006-HE2</td>
+                                    <td>LUIS E PEREZ A/K/A LUIS PEREZ A/K/A LOUIS PEREZ; JOSEFINA JIMINEZ A/K/A JOSEPHINA JIMINEZ; STATE OF NEW JERSEY; PAUL ROSENBERG, MD; MEREDITH SCHIERER PA; NATIONAL COLLEGIATE STUDENT LOAN TRUST 2005-2, A DELAWARE STATUATORY TRUST; NATL COLLEGIATE STDN T LN TRST 2; DAVID RAMIREZ; UNITED STATES OF AMERICA</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243917" style="color: #255783;">View Details</a></td>
+
+                                    <td>20065032</td>
+                                    <td>1/21/2027</td>
+                                    <td>307 OLD BERGEN ROAD JERSEY CITY NJ 07305</td>
+                                    <td>MORGAN STANLEY RESIDENTIAL MORTGAGE LOAN TRUST 2025-DSC3</td>
+                                    <td>307 OLD BERGEN RD LLC; AT AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243932" style="color: #255783;">View Details</a></td>
+
+                                    <td>20065035</td>
+                                    <td>1/21/2027</td>
+                                    <td>19 REYNOLDS AVENUE HARRISON NJ 07029</td>
+                                    <td>FREEDOM MORTGAGE CORPORATION</td>
+                                    <td>EDNA I. GUILFUCHI, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321242111" style="color: #255783;">View Details</a></td>
+
+                                    <td>20053896</td>
+                                    <td>2/4/2027</td>
+                                    <td>119 MYRTLE AVE JERSEY CITY NJ 07305</td>
+                                    <td>FIFTH THIRD BANK, NATIONAL ASSOCIATION</td>
+                                    <td>CHAVA ROSENBAUM; MEYER ROSENBAUM</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321242124" style="color: #255783;">View Details</a></td>
+
+                                    <td>20054517</td>
+                                    <td>2/4/2027</td>
+                                    <td>821-823 SUMMIT AVENUE UNION CITY NJ 07087</td>
+                                    <td>PARKE BANK</td>
+                                    <td>MOHAMMAD I. KANAN A/K/A MOHAMAD KANAN AND K&amp;S SUPER STORE, INC., A NEW JERSEY CORPORATION ; WELLS FARGO BANK NA; STATE OF NEW JERSEY</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321242227" style="color: #255783;">View Details</a></td>
+
+                                    <td>20057516</td>
+                                    <td>2/4/2027</td>
+                                    <td>700 10TH STREET UNIT 6 SECAUCUS NJ 07094</td>
+                                    <td>NEW MILLENNIUM BANK</td>
+                                    <td>BYUNG C. KIM A/K/A BYUNG KIM AND JIHEE KIM H/W, B C KIM ENTERPRISE LLC DBA BLEU ON BROAD BY ITS ASSIGNEE FOR THE BENEFIT OF CREDITORS MICHAEL S. KOPELMAN, STATE OF NEW JERSEY, AND FC MARKETPLACE, LLC</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243013" style="color: #255783;">View Details</a></td>
+
+                                    <td>20062696</td>
+                                    <td>2/4/2027</td>
+                                    <td>673-675 BERGEN AVENUE JERSEY CITY NJ 07304</td>
+                                    <td>TOWD POINT MORTGAGE TRUST 2019-4, U.S. BANK NATIONAL ASSOCIATION, AS INDENTURE TRUSTEE</td>
+                                    <td>CARRIE M. LEYMAN A/K/A CARRIE LEYMAN; MR. LEYMAN, SPOUSE OF CARRIE M. LEYMAN A/K/A CARRIE LEYMAN; 673 BERGEN AVENUE CONDOMINIUM ASSOCIATION, INC. A/K/A 673-675 BERGEN AVENUE CONDOMINIUM ASSOCIATION, INC.; MIDLAND CREDIT MANAGEMENT, INC. ASSIGNEE OF COMENITY CAPITAL BANK SEPHORA</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243401" style="color: #255783;">View Details</a></td>
+
+                                    <td>20063960</td>
+                                    <td>2/4/2027</td>
+                                    <td>12 ELCO COURT BAYONNE NJ 07002</td>
+                                    <td>BOATWORKS CONDOMINIUM ASSOCIATION, INC.</td>
+                                    <td>JEANETTE L. JENSEN LIVING TRUST AND ROBERT L. JENSEN LIVING TRUST, LLC</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243627" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064473</td>
+                                    <td>2/4/2027</td>
+                                    <td>1717 53RD STREET APT. 13 NORTH BERGEN NJ 07047</td>
+                                    <td>ROCKET MORTGAGE, LLC F/K/A QUICKEN LOANS, LLC</td>
+                                    <td>MIGUEL A. MONDEJA, ET. AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243645" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064478</td>
+                                    <td>2/4/2027</td>
+                                    <td>46-48 WASHINGTON PKWY BAYONNE NJ 07002</td>
+                                    <td>PHH ASSET SERVICES LLC</td>
+                                    <td>STEPHEN MOGUSU; LORINE A. ALFRED; VELOCITY INVESTMENTS, LLC ASSIGNEE OF GOLDMAN SACHS BANK USA</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243664" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064483</td>
+                                    <td>2/4/2027</td>
+                                    <td>876 KENNEDY BOULEVARD UNIT 4C BAYONNE NJ 07002</td>
+                                    <td>LAKEVIEW LOAN SERVICING, LLC</td>
+                                    <td>JEFFREY BRADSHAW; STATE OF NEW JERSEY</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243681" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064496</td>
+                                    <td>2/4/2027</td>
+                                    <td>205 10TH STREET APARTMENT 2H AKA 205 TENTH ST. #2H JERSEY CITY NJ 07302</td>
+                                    <td>FEDERAL HOME LOAN MORTGAGE CORPORATION, AS TRUSTEE FOR FREDDIE MAC SLST 2022-1 PARTICIPATION INTEREST TRUST</td>
+                                    <td>FRANK ASANTE KISSI, ET AL</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243695" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064526</td>
+                                    <td>2/4/2027</td>
+                                    <td>545-547 9TH STREET UNION CITY NJ 07087</td>
+                                    <td>LOANDEPOT.COM, LLC</td>
+                                    <td>ORLANDO BOLANOS, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243713" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064586</td>
+                                    <td>2/4/2027</td>
+                                    <td>113 LEONARD STREET JERSEY CITY NJ 07307</td>
+                                    <td>FCR TL REO TRS LLC</td>
+                                    <td>CHUN PEI LI; MRS. CHUN PEI LI, WIFE OF CHUN PEI LI</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243740" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064663</td>
+                                    <td>2/4/2027</td>
+                                    <td>1 PARK PLACE KEARNY NJ 07032</td>
+                                    <td>ROCKET MORTGAGE, LLC</td>
+                                    <td>EBENA ARVINGER AND MR. EBENA ARVINGER, HUSBAND OF EBENA ARVINGER</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243943" style="color: #255783;">View Details</a></td>
+
+                                    <td>20065211</td>
+                                    <td>2/4/2027</td>
+                                    <td>130 RIVERVIEW COURT SECAUCUS NJ 07094</td>
+                                    <td>LOANCARE, LLC</td>
+                                    <td>NILESH AGASHIWALA A/K/A NILESH J. AGASHIWALA; RIVERVIEW GARDENS CONDOMINIUM ASSOCIATION, INC. BANK OF AMERICA, N.A.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243954" style="color: #255783;">View Details</a></td>
+
+                                    <td>20065215</td>
+                                    <td>2/4/2027</td>
+                                    <td>14 MANHATTAN AVENUE JERSEY CITY NJ 07307</td>
+                                    <td>AJAX MORTGAGE LOAN TRUST 2021-G, MORTGAGE-BACKED SECURITIES, SERIES 2021-G, BY U.S. BANK NATIONAL ASSOCIATION, AS INDENTURE TRUSTEE</td>
+                                    <td>NOAMI PATTERSON</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243967" style="color: #255783;">View Details</a></td>
+
+                                    <td>20065229</td>
+                                    <td>2/4/2027</td>
+                                    <td>672 GRAND STREET JERSEY CITY NJ 07304</td>
+                                    <td>ACI FUND 3, LLC</td>
+                                    <td>672 GRAND HOLDINGS LLC, JOAQUIM N. FERREIRA, PEDRO SANCHEZ, JOSEFEZ RAJAS, LIDIA CASTILLO, VICTOR VARGAS, ANTONIO DIAZ, RAFI HERNANDEZ, GENESIS LOLA, RAFAEL ROBERTO, T. MALDONADO, LUZ SOSA, JOSE C., LARA REYE, MERCEDES MORALES, STEVEN GARCIA, R. SANCHEZ AND ASHLEY PERALTA</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243977" style="color: #255783;">View Details</a></td>
+
+                                    <td>20065231</td>
+                                    <td>2/4/2027</td>
+                                    <td>339 74TH STREET NORTH BERGEN NJ 07047</td>
+                                    <td>U.S. BANK TRUST NATIONAL ASSOCIATION, NOT IN ITS INDIVIDUAL CAPACITY BUT SOLELY AS OWNER TRUSTEE FOR RCAF ACQUISITION TRUST</td>
+                                    <td>DONNA L. REID, INDIVIDUALLY, AND AS EXECUTRIX OF THE ESTATE OF JOHN J. REID A/K/A JOHN REID, SR; ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243987" style="color: #255783;">View Details</a></td>
+
+                                    <td>20065247</td>
+                                    <td>2/4/2027</td>
+                                    <td>19 LEE COURT JERSEY CITY NJ 07305</td>
+                                    <td>U.S. BANK TRUST NATIONAL ASSOCIATION, AS TRUSTEE FOR LB-TIKI SERIES VI TRUST</td>
+                                    <td>CARL TAPPIN; SOCIETY HILL AT DROYERS POINT CONDOMINIUM ASSOCIATION, INC.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243162" style="color: #255783;">View Details</a></td>
+
+                                    <td>20063277</td>
+                                    <td>2/18/2027</td>
+                                    <td>29 KENSINGTON AVENUE JERSEY CITY NJ 07304</td>
+                                    <td>CITIBANK N.A., not in its individual capacity, but solely as owner trustee of the New Residential Mortgage Loan Trust 2019-5</td>
+                                    <td>TYRELL O&#39;NEAL; ZENITA WASHINGTON; STATE OF NEW JERSEY; UNITED STATES OF AMERICA</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243753" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064740</td>
+                                    <td>3/4/2027</td>
+                                    <td>212-214 WILSON AVENUE KEARNY NJ 07032</td>
+                                    <td>DEUTSCHE BANK, NATIONAL TRUST COMPANY AS TRUSTEE UNDER THE POOLING AND SERVICING AGREEMENT DATED AS OF FEBRUARY 1, 2007, GSAMP TRUST 2007-FM2, MORTGAGE PASS-THROUGH CERTIFICATES SERIES 2007-FM2</td>
+                                    <td>ANTHONY V. TOMASHESKY, ET AL.</td>
+            </tr>
+            <tr>
+                    <td class="hidden-print"><a href="/Sales/SaleDetails?PropertyId=2321243789" style="color: #255783;">View Details</a></td>
+
+                                    <td>20064925</td>
+                                    <td>3/4/2027</td>
+                                    <td>111 OAK STREET JERSEY CITY NJ 07304</td>
+                                    <td>U.S. BANK TRUST NATIONAL ASSOCIATION, NOT IN ITS INDIVIDUAL CAPACITY BUT SOLELY AS OWNER TRUSTEE FOR RCF 2 ACQUISITION TRUST</td>
+                                    <td>MATTIE O. WARREN-SIMMONS</td>
+            </tr>
+        </table>
+
+    </div>
+
+</form>
+<div class="container-fluid footer">
+</div>
+</main>
+    </div>
+
+    <script src="/Scripts/bootstrap.min.js"></script>
+<script src="/Scripts/respond.js"></script>
+
+    
+</body>
+</html>
