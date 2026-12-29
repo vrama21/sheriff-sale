@@ -20,9 +20,13 @@ const PHONE_RE = /^1?\s*\(?(\d{3})\)?[\s.-]*(\d{3})[\s.-]*(\d{4})(?:\s*\(NJ\))?(
 const MIN_YEAR = 2000;
 const MAX_YEARS_AHEAD = 5;
 
-// The free text a page may state its upset price in, in the order it's read, when its upset row is blank or isn't an
-// amount.
+// The free text a page may state its upset price in, in the order it's read.
 const UPSET_SOURCES = ['propertyDetails', 'propertyNote', 'description'];
+
+// How many times larger or smaller than the upset row a notice's upset price can be and still replace it. On 2026-12-29
+// real prices ran from a third of the row to three times it, bar one at a fiftieth; the split figures (`$693, 000.00`)
+// were all under a four-hundredth.
+const MAX_UPSET_DISAGREEMENT = 5;
 
 // Detail-table labels that aren't listing fields but are expected, so dropping them isn't drift. The first two are
 // read only as upset sources. Middlesex and Cape May publish an `Attorney File` row, blank on every archived page.
@@ -202,11 +206,46 @@ const firstUpsetFigure = (texts: (string | undefined)[]): string | undefined => 
 };
 
 /**
+ * The notice's upset price, when it should replace the page's upset row. On a page that states no judgment (Bergen,
+ * Essex, Passaic, Union), the row holds the amount due on the execution, about 9% under the upset price; Passaic's page
+ * says it "Excludes Judgment Interest and Sheriff Fees". Where the page states a judgment too, the row is an upset price
+ * of its own that can be newer than the notice, so it stands. A price too far from the row warns and isn't used. A
+ * `$0.00` row says nothing to compare it with. (design D1, D2)
+ */
+const upsetOverRow = (
+  raw: Record<string, string>,
+  noticeFigure: string | undefined,
+  warn: Warn,
+): string | undefined => {
+  const rowAmount = toAmount(raw.upsetAmount ?? '');
+  const noticeAmount = toAmount(noticeFigure ?? '');
+
+  if (rowAmount === undefined || noticeAmount === undefined || cleanText(raw.judgment) !== null) {
+    return undefined;
+  }
+
+  const isClose =
+    noticeAmount <= rowAmount * MAX_UPSET_DISAGREEMENT && noticeAmount >= rowAmount / MAX_UPSET_DISAGREEMENT;
+
+  if (rowAmount !== 0 && !isClose) {
+    warn({
+      field: 'upsetAmount',
+      value: noticeFigure ?? '',
+      reason: `over ${MAX_UPSET_DISAGREEMENT} times off the upset row's ${cleanText(raw.upsetAmount)}, so the row was kept`,
+    });
+
+    return undefined;
+  }
+
+  return noticeFigure;
+};
+
+/**
  * Validates and coerces a listing's detail-table values. A field that can't be coerced, the address included, is set
  * per its rule and reported in `warnings`. Unknown keys are dropped with a warning. A page whose upset row is missing
  * or blank takes its upset amount from its free text, when that states one. An upset row that isn't an amount
  * (`ESTIMATED UPSET BID AMOUNT: $224,000.00, PLUS …`) warns, and takes the figure its own text states, else the free
- * text's.
+ * text's. An upset row that is an amount gives way to the free text's figure only per `upsetOverRow`.
  */
 export const validateListingDetails = (
   raw: Record<string, string>,
@@ -215,13 +254,12 @@ export const validateListingDetails = (
     .filter(([key]) => !LISTING_FIELDS.has(key) && !IGNORED_KEYS.has(key))
     .map(([key, value]) => ({ field: key, value, reason: 'not a listing field' }));
 
+  const warn: Warn = (warning) => warnings.push(warning);
   const freeText = UPSET_SOURCES.map((key) => raw[key]);
-  const result = listingDetailsSchema(
-    (warning) => warnings.push(warning),
-    (upsetRow) => firstUpsetFigure([upsetRow, ...freeText]),
-  ).safeParse({
+  const noticeFigure = firstUpsetFigure(freeText);
+  const result = listingDetailsSchema(warn, (upsetRow) => firstUpsetFigure([upsetRow, ...freeText])).safeParse({
     ...raw,
-    upsetAmount: cleanText(raw.upsetAmount) ?? firstUpsetFigure(freeText),
+    upsetAmount: upsetOverRow(raw, noticeFigure, warn) ?? cleanText(raw.upsetAmount) ?? noticeFigure,
   });
 
   if (!result.success) {
