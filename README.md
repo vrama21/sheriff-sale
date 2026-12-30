@@ -98,9 +98,9 @@ Browse the database with `npm run db:studio` (Drizzle Studio).
 
 ## Deploying
 
-Pushes to `main` deploy everything: CI runs the database migrations, applies `infra/` with OpenTofu (which ships the
-scraper Lambda bundle), and deploys the frontend to Vercel. To plan or apply infrastructure changes by hand, see
-[`infra/README.md`](infra/README.md).
+Pushes to `main` deploy the backend: CI runs the database migrations and applies `infra/` with OpenTofu (which ships the
+Lambda bundles). The `deploy-frontend` job, which deploys the frontend to Vercel, is disabled in
+`.github/workflows/cicd.yml`. To plan or apply infrastructure changes by hand, see [`infra/README.md`](infra/README.md).
 
 ### Migrations
 
